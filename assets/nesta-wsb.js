@@ -155,6 +155,7 @@
         const customerFields = form.querySelector('.nesta-customer-checkout-fields');
         if (customerFields) customerFields.querySelectorAll('[data-checkout-required]').forEach(field => { field.required = true; });
         checkoutModal.hidden = false;
+        checkoutModal.classList.remove('is-processing');
         checkoutModal.setAttribute('aria-hidden', 'false');
         document.body.classList.add('nesta-checkout-open');
         if (message) message.textContent = '';
@@ -366,6 +367,7 @@
       if (appliedCoupon) payload.coupon_code = appliedCoupon;
       else delete payload.coupon_code;
       submit.disabled = true;
+      if (checkoutModal) checkoutModal.classList.add('is-processing');
       submit.textContent = 'Preparing secure checkout…';
       if (message) message.textContent = 'Checking availability and preparing your reservation…';
       try {
@@ -402,9 +404,10 @@
         });
         pollPayment(result.payment.reference, 0);
       } catch (error) {
+        if (checkoutModal) checkoutModal.classList.remove('is-processing');
         if (message) message.textContent = error.message;
         submit.disabled = false;
-        submit.textContent = pendingPaymentReference ? 'Check payment status' : 'Complete Booking';
+        submit.textContent = pendingPaymentReference ? 'Check payment status' : 'Pay securely';
       }
     });
     calculate();
