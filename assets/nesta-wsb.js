@@ -353,7 +353,7 @@
       } catch (error) {
         if (message) message.textContent = error.message;
         submit.disabled = false;
-        submit.textContent = 'Continue to payment';
+        submit.textContent = 'Complete Booking';
       }
     });
     calculate();
