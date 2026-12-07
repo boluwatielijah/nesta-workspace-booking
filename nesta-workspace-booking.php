@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.5.1
+ * Version: 0.5.2
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.5.1';
+    const VERSION = '0.5.2';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -537,12 +537,13 @@ final class Nesta_Workspace_Booking {
                   <div class="nesta-coupon"><label for="nesta_coupon_code">Got a coupon?</label><div class="nesta-coupon-row"><input id="nesta_coupon_code" type="text" name="coupon_code" placeholder="Enter coupon code"><button type="button" class="nesta-coupon-apply">Apply</button></div><small class="nesta-coupon-message" aria-live="polite"></small></div>
                   <div class="nesta-summary"><h3>Booking Summary</h3><dl><div><dt>Space:</dt><dd><?php echo esc_html(get_the_title($package_id)); ?></dd></div><div><dt>Plan:</dt><dd data-summary-plan>Please select a plan</dd></div><div><dt>Start Date:</dt><dd data-summary-start>--</dd></div><div><dt>End Date:</dt><dd data-summary-end>--</dd></div><div class="nesta-discount-row" hidden><dt>Discount:</dt><dd data-summary-discount>₦0</dd></div><div class="nesta-summary-total"><dt>Total:</dt><dd data-summary-total>₦0</dd></div></dl></div>
                   <label class="nesta-terms"><input type="checkbox" name="accept_terms" value="1" data-checkout-required> <span>I agree to the <?php if ($terms): ?><a href="<?php echo esc_url($terms); ?>" target="_blank" rel="noopener">Terms and Conditions</a><?php else: ?>Terms and Conditions<?php endif; ?>.</span></label>
+                  <div class="nesta-booking-message nesta-sidebar-message" role="status" aria-live="polite"></div>
                   <button class="nesta-button nesta-booking-submit nesta-open-checkout" type="button">Complete Payment</button>
                   <div class="nesta-checkout-modal" hidden aria-hidden="true">
                     <div class="nesta-checkout-backdrop" data-checkout-close></div>
                     <div class="nesta-checkout-panel" role="dialog" aria-modal="true" aria-labelledby="nesta-checkout-title">
                       <button type="button" class="nesta-checkout-close" data-checkout-close aria-label="Close checkout">×</button>
-                      <div class="nesta-checkout-heading"><span>SECURE CHECKOUT</span><h2 id="nesta-checkout-title">Complete your booking</h2><p>Your space is almost yours. Enter your details to continue to secure payment.</p></div>
+                      <div class="nesta-checkout-heading"><span>SECURE CHECKOUT</span><h2 id="nesta-checkout-title">Complete your booking</h2><p>Your space is almost yours. Enter your details to continue to secure payment.</p><div class="nesta-checkout-progress" aria-label="Checkout progress"><div><span>Details</span><span>Payment</span></div><i><b></b></i></div></div>
                   <div class="nesta-customer-checkout-fields">
                     <div class="nesta-field"><label for="nesta_customer_name">Full name</label><input id="nesta_customer_name" name="customer_name" autocomplete="name" data-checkout-required></div>
                     <div class="nesta-field"><label for="nesta_customer_email">Email address</label><input id="nesta_customer_email" type="email" name="customer_email" autocomplete="email" data-checkout-required></div>
@@ -552,7 +553,7 @@ final class Nesta_Workspace_Booking {
                     </div>
                   </div>
                   <button class="nesta-button nesta-booking-submit nesta-pay-submit" type="submit">Pay securely</button>
-                  <div class="nesta-booking-message" role="status" aria-live="polite"></div>
+                  <div class="nesta-booking-message nesta-modal-message" role="status" aria-live="polite"></div>
                   <p class="nesta-secure-note">Your reservation is confirmed only after payment has been verified.</p>
                     </div>
                   </div>
