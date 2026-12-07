@@ -418,3 +418,12 @@ body.nesta-checkout-open{overflow:hidden}
  .nesta-package-page-shell .nesta-customer-checkout-fields{grid-template-columns:1fr}
  .nesta-package-page-shell .nesta-customer-checkout-fields>*{grid-column:1/-1}
 }
+
+
+.nesta-package-page-shell .nesta-checkout-progress{margin-top:22px}
+.nesta-package-page-shell .nesta-checkout-progress>div{display:flex;justify-content:space-between;margin-bottom:8px;color:#727768;font-size:12px;font-weight:700}
+.nesta-package-page-shell .nesta-checkout-progress>i{display:block;height:6px;border-radius:99px;background:#e8ebe2;overflow:hidden}
+.nesta-package-page-shell .nesta-checkout-progress>i>b{display:block;width:48%;height:100%;border-radius:99px;background:var(--nesta-accent);transition:width .35s ease}
+.nesta-package-page-shell .nesta-checkout-modal.is-processing .nesta-checkout-progress>i>b{width:100%}
+.nesta-package-page-shell .nesta-sidebar-message{font-size:13px;line-height:1.5;color:#a33b2c}
+.nesta-package-page-shell .nesta-modal-message{font-size:13px}
