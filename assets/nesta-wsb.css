@@ -205,3 +205,15 @@ body.nesta-modal-open{overflow:hidden}
 .nesta-bookings-table-wrap{width:100%;overflow-x:auto}
 .nesta-bookings-table-wrap table{min-width:900px}
 @media(max-width:767px){.nesta-receipt{padding:20px}.nesta-receipt-details dl>div{font-size:.82rem}.nesta-booking-filters{align-items:stretch;flex-direction:column}.nesta-booking-filters label,.nesta-booking-filters input,.nesta-booking-filters select{width:100%}}
+
+/* Remove theme-generated archive/single title strips; the plugin supplies its own hero. */
+body.post-type-archive-nesta_package .page-header,
+body.post-type-archive-nesta_package .page-title-bar,
+body.post-type-archive-nesta_package .breadcrumb-area,
+body.post-type-archive-nesta_package .breadcrumb-wrapper,
+body.post-type-archive-nesta_package .entry-header,
+body.single-nesta_package .page-header,
+body.single-nesta_package .page-title-bar,
+body.single-nesta_package .breadcrumb-area,
+body.single-nesta_package .breadcrumb-wrapper,
+body.single-nesta_package .entry-header{display:none!important}
