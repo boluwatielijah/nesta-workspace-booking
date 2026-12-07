@@ -1,0 +1,110 @@
+:root{--nesta-primary:#52593a;--nesta-accent:#eb6d57;--nesta-text:#25271f;--nesta-card-bg:#fff;--nesta-radius:16px;--nesta-shadow:0 8px 28px rgba(25,30,15,.09);--nesta-font:inherit}
+.nesta-packages{display:grid!important;grid-template-columns:repeat(var(--nesta-columns,3),minmax(0,1fr))!important;grid-auto-flow:row;align-items:stretch;width:100%;min-width:0;gap:24px;column-gap:24px;row-gap:24px;font-family:var(--nesta-font,inherit);color:var(--nesta-text,#25271f);box-sizing:border-box}
+.nesta-packages *,.nesta-package-detail *{box-sizing:border-box}
+.nesta-package-card{background:var(--nesta-card-bg,#fff);border:1px solid rgba(82,89,58,.13);border-radius:var(--nesta-radius,16px);box-shadow:var(--nesta-shadow,0 8px 28px rgba(25,30,15,.09));overflow:hidden;display:flex;flex-direction:column;min-width:0;height:100%;transition:transform .2s ease,box-shadow .2s ease}
+.nesta-package-card:hover{transform:translateY(-3px)}
+.nesta-package-image{display:block;aspect-ratio:16/9;height:auto;overflow:hidden;flex:0 0 auto}
+.nesta-package-image img{width:100%;height:100%;min-height:160px;object-fit:cover;display:block;transition:transform .35s ease}
+.nesta-package-card:hover .nesta-package-image img{transform:scale(1.035)}
+.nesta-package-content{padding:24px;display:flex;flex-direction:column;align-items:flex-start;flex:1;min-width:0}
+.nesta-package-card h3{font-size:1.35rem;line-height:1.25;margin:0 0 10px;color:var(--nesta-primary,#52593a);width:100%}
+.nesta-package-card h3 a{color:inherit;text-decoration:none}
+.nesta-package-description{line-height:1.65;font-size:.96rem;width:100%;color:inherit}
+.nesta-featured{background:var(--nesta-accent,#eb6d57);color:#fff;padding:6px 10px;border-radius:999px;font-size:.75rem;font-weight:700;margin-bottom:12px}
+.nesta-price-list{width:100%;display:grid;gap:0;margin:16px 0}
+.nesta-price{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid rgba(82,89,58,.13)}
+.nesta-price:last-child{border-bottom:0}
+.nesta-price span{color:rgba(37,39,31,.72)}.nesta-price strong{color:var(--nesta-primary,#52593a);font-size:1.05rem;white-space:nowrap}
+.nesta-benefits{padding-left:20px;margin:8px 0 22px;line-height:1.8;width:100%}.nesta-benefits li::marker{color:var(--nesta-accent,#eb6d57)}
+.nesta-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;margin-top:auto;padding:13px 20px;background:var(--nesta-primary,#52593a);color:#fff!important;text-decoration:none!important;border:0;border-radius:10px;font-weight:700;cursor:pointer;transition:background .2s ease,transform .2s ease;min-height:48px}
+.nesta-button:hover{background:var(--nesta-accent,#eb6d57);transform:translateY(-1px)}
+.nesta-layout-horizontal .nesta-package-card{display:grid;grid-template-columns:minmax(180px,35%) minmax(0,1fr)}.nesta-layout-horizontal .nesta-package-image{height:100%;aspect-ratio:auto}.nesta-layout-horizontal .nesta-package-image img{height:100%}
+
+/* Dedicated package page and booking sidebar */
+.nesta-package-detail{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,390px);gap:clamp(28px,5vw,64px);max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,56px) 20px;color:var(--nesta-text);font-family:var(--nesta-font,inherit);align-items:start}
+.nesta-detail-main{min-width:0}.nesta-detail-hero{width:100%;aspect-ratio:16/8;overflow:hidden;border-radius:var(--nesta-radius);margin-bottom:28px}.nesta-detail-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.nesta-eyebrow{display:inline-block;color:var(--nesta-accent);font-size:.72rem;letter-spacing:.14em;font-weight:800;margin-bottom:9px}
+.nesta-detail-heading h1{font-size:clamp(2rem,4vw,3.25rem);line-height:1.08;color:var(--nesta-primary);margin:0 0 12px}.nesta-detail-tagline{font-size:1.08rem;line-height:1.65;opacity:.78;margin:0}
+.nesta-detail-section{padding:28px 0;border-bottom:1px solid rgba(82,89,58,.14)}.nesta-detail-section h2{font-size:1.45rem;color:var(--nesta-primary);margin:0 0 8px}.nesta-detail-section>p{margin:0 0 18px;opacity:.75}
+.nesta-plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:18px}
+.nesta-plan-option{appearance:none;text-align:left;display:flex;flex-direction:column;gap:6px;padding:17px;border:1px solid rgba(82,89,58,.2);border-radius:13px;background:#fff;color:var(--nesta-text);cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s}
+.nesta-plan-option strong{font-size:1.18rem;color:var(--nesta-primary)}.nesta-plan-option small{opacity:.65}.nesta-plan-option:hover,.nesta-plan-option.is-selected{border-color:var(--nesta-accent);box-shadow:0 0 0 2px rgba(235,109,87,.12);transform:translateY(-1px)}
+.nesta-detail-copy{line-height:1.8}.nesta-detail-copy>*:first-child{margin-top:0}.nesta-space-facts{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:0}.nesta-space-facts li{display:flex;justify-content:space-between;gap:20px;padding:12px 0;border-bottom:1px solid rgba(82,89,58,.1)}.nesta-space-facts span{opacity:.7}.nesta-space-facts strong{text-align:right}
+.nesta-amenities-grid{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.nesta-amenities-grid li{display:flex;align-items:center;gap:10px}.nesta-amenities-grid li span{color:var(--nesta-accent);font-weight:800}
+.nesta-booking-sidebar{position:sticky;top:28px;border:1px solid rgba(82,89,58,.14);border-radius:var(--nesta-radius);box-shadow:var(--nesta-shadow);background:#fff;overflow:hidden;min-width:0}
+.nesta-booking-sidebar-head{padding:24px 24px 16px;background:linear-gradient(145deg,rgba(82,89,58,.08),rgba(235,109,87,.07))}.nesta-booking-sidebar-head h2{font-size:1.45rem;line-height:1.2;color:var(--nesta-primary);margin:0 0 8px}.nesta-booking-sidebar-head p{font-size:.9rem;line-height:1.5;margin:0;opacity:.75}
+.nesta-detail-booking-form{padding:20px 24px 24px;display:grid;gap:15px}.nesta-field{display:grid;gap:7px}.nesta-field label,.nesta-coupon>label{font-size:.88rem;font-weight:700;color:var(--nesta-text)}.nesta-field input,.nesta-field select,.nesta-coupon input{width:100%;min-height:46px;padding:10px 12px;border:1px solid #d9dccf;border-radius:9px;background:#fff;color:var(--nesta-text);font:inherit;outline:none}.nesta-field input:focus,.nesta-field select:focus,.nesta-coupon input:focus{border-color:var(--nesta-primary);box-shadow:0 0 0 3px rgba(82,89,58,.1)}.nesta-field small{font-size:.78rem;opacity:.65}.nesta-field small.is-error{color:#b42318;opacity:1}.nesta-field small.is-success{color:#247a45;opacity:1}.nesta-duration-field[hidden]{display:none!important}.nesta-hour-fields{grid-template-columns:1fr 1fr}.nesta-hour-fields label:first-child{grid-column:1/-1}.nesta-hour-fields[hidden]{display:none!important}
+.nesta-coupon{display:grid;gap:8px}.nesta-coupon-row{display:flex;gap:8px}.nesta-coupon-row input{min-width:0;flex:1}.nesta-coupon-apply{padding:0 15px;border:1px solid var(--nesta-primary);border-radius:9px;background:#fff;color:var(--nesta-primary);font-weight:700;cursor:pointer}.nesta-coupon-apply:hover{background:var(--nesta-primary);color:#fff}.nesta-coupon-message{min-height:16px;font-size:.78rem}.nesta-coupon-message.is-error{color:#b42318}.nesta-coupon-message.is-success{color:#247a45}
+.nesta-summary{padding:16px;border-radius:12px;background:#f7f8f4;border:1px solid rgba(82,89,58,.1)}.nesta-summary h3{font-size:1rem;margin:0 0 12px;color:var(--nesta-primary)}.nesta-summary dl{margin:0;display:grid;gap:10px}.nesta-summary dl>div{display:flex;justify-content:space-between;gap:14px;font-size:.83rem}.nesta-summary dt{opacity:.65}.nesta-summary dd{margin:0;text-align:right;font-weight:650;max-width:60%;overflow-wrap:anywhere}.nesta-summary .nesta-summary-total{border-top:1px solid rgba(82,89,58,.16);padding-top:12px;margin-top:3px;font-size:1rem;font-weight:800}.nesta-summary-total dd{color:var(--nesta-primary);font-size:1.15rem}
+.nesta-terms{display:flex;align-items:flex-start;gap:9px;font-size:.8rem;line-height:1.5}.nesta-terms input{margin-top:3px;accent-color:var(--nesta-primary)}.nesta-terms a{color:var(--nesta-primary);text-decoration:underline}.nesta-booking-submit{width:100%;margin-top:0}.nesta-booking-message{font-size:.85rem;line-height:1.5}.nesta-secure-note{font-size:.75rem;opacity:.62;text-align:center;margin:0}.nesta-booking-form .nesta-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.nesta-booking-form .nesta-form-grid label{display:grid;gap:7px;font-weight:600}.nesta-booking-form .nesta-form-grid input,.nesta-booking-form .nesta-form-grid select{width:100%;min-height:46px;padding:10px 12px;border:1px solid #d8dacd;border-radius:8px;background:#fff;color:inherit}
+
+/* WordPress admin usability */
+.nesta-admin-wrap{max-width:1180px}.nesta-admin-intro{font-size:14px;color:#62685a}.nesta-admin-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:22px 0}.nesta-admin-stats>div,.nesta-admin-panel{background:#fff;border:1px solid #e4e7df;border-radius:12px;padding:20px;box-shadow:0 3px 14px rgba(25,30,15,.04)}.nesta-admin-stats span{display:block;color:#6c7165;font-size:13px}.nesta-admin-stats strong{display:block;color:var(--nesta-primary);font-size:28px;margin-top:5px}.nesta-admin-actions{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}.nesta-admin-panel{margin:20px 0}.nesta-admin-panel h2{margin-top:0}.nesta-inline-form{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.nesta-inline-form label{display:flex;align-items:center;gap:8px}.nesta-status-closed{color:#b42318;font-weight:700}.nesta-status-open{color:#247a45;font-weight:700}
+@media(max-width:1024px){.nesta-packages{grid-template-columns:repeat(var(--nesta-columns-tablet,2),minmax(0,1fr))!important}.nesta-package-detail{grid-template-columns:minmax(0,1fr) minmax(290px,340px);gap:28px}}
+@media(max-width:767px){.nesta-packages{grid-template-columns:repeat(var(--nesta-columns-mobile,1),minmax(0,1fr))!important;gap:16px}.nesta-package-content{padding:20px}.nesta-layout-horizontal .nesta-package-card{display:flex}.nesta-layout-horizontal .nesta-package-image{height:auto;aspect-ratio:16/9}.nesta-package-detail{display:flex;flex-direction:column;padding:22px 16px;gap:26px}.nesta-booking-sidebar{position:static;width:100%}.nesta-detail-hero{aspect-ratio:16/10}.nesta-amenities-grid{grid-template-columns:1fr}.nesta-admin-stats{grid-template-columns:1fr}.nesta-admin-actions{align-items:stretch;flex-direction:column}.nesta-admin-actions .button{text-align:center}.nesta-booking-form .nesta-form-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.nesta-package-card,.nesta-package-image img,.nesta-button{transition:none}}
+
+/* Nesta-owned storefront headers and booking modal */
+.nesta-wsb-standalone{margin:0!important;background:#fbfbf8;color:var(--nesta-text,#25271f)}
+.nesta-wsb-standalone #wpadminbar{position:fixed}
+.nesta-package-page-shell{background:#fbfbf8;min-height:100vh;padding-bottom:56px}
+.nesta-package-page-hero{max-width:1240px;margin:0 auto;padding:28px 20px 12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:44px;align-items:center}
+.nesta-breadcrumb{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:.82rem;color:#737768;margin-bottom:28px}
+.nesta-breadcrumb a{color:var(--nesta-primary);text-decoration:none;font-weight:650}
+.nesta-breadcrumb a:hover{color:var(--nesta-accent)}
+.nesta-package-detail-hero-copy{padding:18px 0 30px}
+.nesta-package-detail-hero-copy h1,.nesta-spaces-hero h1{font-size:clamp(2.5rem,5vw,4.5rem);line-height:1.02;letter-spacing:-.045em;color:var(--nesta-primary);margin:0 0 18px;max-width:760px}
+.nesta-package-detail-hero-copy .nesta-detail-tagline{max-width:580px;margin-bottom:24px}
+.nesta-hero-book-trigger{margin-top:8px}
+.nesta-detail-hero{aspect-ratio:5/4;margin:0;border-radius:24px;box-shadow:0 20px 50px rgba(35,39,22,.12)}
+.nesta-package-detail{padding:32px 20px;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:clamp(28px,5vw,70px)}
+.nesta-detail-heading{display:none}
+.nesta-detail-section{padding:28px 0}
+.nesta-detail-section h2{font-size:clamp(1.45rem,2vw,1.8rem);letter-spacing:-.02em}
+.nesta-detail-copy{font-size:1rem;color:#55594d}
+.nesta-detail-benefits{list-style:none;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.nesta-detail-benefits li{padding:13px 15px;background:#f1f2eb;border-radius:11px;font-size:.92rem}
+.nesta-detail-benefits li:before{content:'✓';color:var(--nesta-accent);font-weight:900;margin-right:9px}
+.nesta-booking-teaser{position:sticky;top:28px}
+.nesta-booking-teaser-body{padding:22px 24px 26px;display:grid;gap:10px}
+.nesta-teaser-price-label{font-size:.82rem;color:#727768}
+.nesta-teaser-price{font-size:2rem;line-height:1.1;color:var(--nesta-primary)}
+.nesta-booking-teaser-body p{margin:0 0 8px;color:#6b7062;font-size:.9rem}
+.nesta-booking-teaser-body .nesta-button{width:100%;margin:0}
+.nesta-booking-teaser-body small{font-size:.76rem;color:#7b7f73;text-align:center}
+.nesta-booking-modal{position:fixed;inset:0;z-index:999999;display:none;align-items:center;justify-content:center;padding:22px}
+.nesta-booking-modal.is-open{display:flex}
+.nesta-booking-modal-backdrop{position:absolute;inset:0;background:rgba(20,24,16,.66);backdrop-filter:blur(5px)}
+.nesta-booking-modal-panel{position:relative;z-index:1;width:min(100%,620px);max-height:min(92vh,900px);overflow:auto;background:#fff;border-radius:22px;box-shadow:0 28px 90px rgba(0,0,0,.24)}
+.nesta-booking-modal-panel .nesta-booking-sidebar-head{padding:28px 30px 20px}
+.nesta-booking-modal-panel .nesta-detail-booking-form{padding:22px 30px 30px;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-field:first-child,.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-field:nth-child(2),.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-hour-fields,.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-coupon,.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-summary,.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-terms,.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-booking-submit,.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-booking-message,.nesta-booking-modal-panel .nesta-detail-booking-form>.nesta-secure-note{grid-column:1/-1}
+.nesta-modal-close{position:absolute;top:18px;right:18px;z-index:3;width:38px;height:38px;border:0;border-radius:50%;background:#f0f1eb;color:#35392c;font-size:26px;line-height:1;cursor:pointer}
+.nesta-modal-close:hover{background:#e5e7dc}
+.nesta-spaces-archive{background:#fbfbf8;color:var(--nesta-text)}
+.nesta-spaces-hero{background:linear-gradient(120deg,#f0f1e9 0%,#f8eee9 100%);padding:24px 20px 72px}
+.nesta-spaces-hero-inner{max-width:1180px;margin:0 auto}
+.nesta-spaces-hero h1{max-width:760px;margin-bottom:18px}
+.nesta-spaces-hero-inner>p{font-size:1.1rem;line-height:1.7;color:#626657;max-width:620px;margin:0}
+.nesta-spaces-hero-links{display:flex;gap:24px;flex-wrap:wrap;margin-top:28px}
+.nesta-spaces-hero-links a{color:var(--nesta-primary);font-weight:750;text-decoration:none}
+.nesta-spaces-catalog{max-width:1240px;margin:0 auto;padding:0 20px 56px}
+.nesta-space-category-nav{position:sticky;top:0;z-index:20;display:flex;gap:10px;overflow:auto;padding:18px 0;background:rgba(251,251,248,.94);backdrop-filter:blur(12px);border-bottom:1px solid #e6e8df}
+.nesta-space-category-nav a{white-space:nowrap;text-decoration:none;color:var(--nesta-primary);border:1px solid #dfe2d5;border-radius:999px;padding:10px 17px;font-size:.86rem;font-weight:750;background:#fff}
+.nesta-space-category-nav a:hover{background:var(--nesta-primary);color:#fff;border-color:var(--nesta-primary)}
+.nesta-space-category-section{padding:52px 0 18px;scroll-margin-top:84px}
+.nesta-space-category-heading{max-width:700px;margin-bottom:26px}
+.nesta-space-category-heading h2,.nesta-spaces-help h2{font-size:clamp(1.8rem,3vw,2.7rem);line-height:1.12;letter-spacing:-.035em;color:var(--nesta-primary);margin:0 0 12px}
+.nesta-space-category-heading p,.nesta-spaces-help p{color:#686d60;line-height:1.7;margin:0}
+.nesta-spaces-archive .nesta-packages{gap:22px}
+.nesta-spaces-archive .nesta-package-card{border-color:#e6e8df;border-radius:19px;box-shadow:0 8px 28px rgba(28,34,18,.055)}
+.nesta-spaces-archive .nesta-package-content{padding:23px}
+.nesta-spaces-archive .nesta-package-card h3{font-size:1.25rem}
+.nesta-spaces-archive .nesta-package-description{color:#686d60;font-size:.9rem}
+.nesta-spaces-archive .nesta-price-list{border-top:1px solid #eceee7;padding-top:8px}
+.nesta-spaces-help{max-width:1200px;margin:24px auto 72px;padding:34px 38px;border-radius:22px;background:#f0f1e9;display:flex;justify-content:space-between;align-items:center;gap:28px}
+.nesta-spaces-help>div{max-width:650px}
+.nesta-spaces-help .nesta-button{flex:0 0 auto}
+@media(max-width:900px){.nesta-package-page-hero{grid-template-columns:1fr;gap:22px}.nesta-package-detail{grid-template-columns:1fr}.nesta-booking-teaser{position:static}.nesta-detail-hero{max-height:420px}.nesta-spaces-help{margin-left:20px;margin-right:20px}}
+@media(max-width:767px){.nesta-package-page-hero{padding:20px 16px 4px;gap:10px}.nesta-breadcrumb{margin-bottom:22px}.nesta-package-detail-hero-copy{padding:8px 0 18px}.nesta-package-detail-hero-copy h1,.nesta-spaces-hero h1{font-size:clamp(2.3rem,11vw,3.2rem)}.nesta-detail-hero{aspect-ratio:4/3;border-radius:17px}.nesta-package-detail{padding:24px 16px 36px;gap:22px}.nesta-detail-benefits{grid-template-columns:1fr}.nesta-booking-modal{padding:0;align-items:flex-end}.nesta-booking-modal-panel{width:100%;max-height:94vh;border-radius:20px 20px 0 0}.nesta-booking-modal-panel .nesta-booking-sidebar-head{padding:25px 22px 16px}.nesta-booking-modal-panel .nesta-detail-booking-form{padding:18px 22px 26px;grid-template-columns:1fr}.nesta-booking-modal-panel .nesta-detail-booking-form>*{grid-column:1!important}.nesta-spaces-hero{padding:18px 16px 48px}.nesta-spaces-catalog{padding-left:16px;padding-right:16px}.nesta-space-category-section{padding-top:38px}.nesta-spaces-help{margin:18px 16px 46px;padding:25px;align-items:stretch;flex-direction:column}.nesta-spaces-help .nesta-button{width:100%}}
+body.nesta-modal-open{overflow:hidden}

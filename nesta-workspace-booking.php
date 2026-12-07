@@ -1,0 +1,657 @@
+<?php
+/**
+ * Plugin Name: Nesta Workspace Booking
+ * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
+ * Version: 0.3.0
+ * Author: Nesta Workspace
+ * Text Domain: nesta-workspace-booking
+ */
+if (!defined('ABSPATH')) exit;
+
+final class Nesta_Workspace_Booking {
+    const VERSION = '0.3.0';
+    const OPTION = 'nesta_wsb_settings';
+    private static $instance = null;
+
+    public static function instance() { if (null === self::$instance) self::$instance = new self(); return self::$instance; }
+
+    private function __construct() {
+        register_activation_hook(__FILE__, [$this, 'activate']);
+        register_deactivation_hook(__FILE__, [$this, 'deactivate']);
+        add_action('init', [$this, 'register_content_types']);
+        add_action('init', [$this, 'maybe_upgrade']);
+        add_action('nesta_wsb_daily_holiday_sync', [$this, 'scheduled_holiday_sync']);
+        add_action('add_meta_boxes', [$this, 'add_package_meta_boxes']);
+        add_action('save_post_nesta_package', [$this, 'save_package_meta'], 10, 2);
+        add_action('save_post_nesta_coupon', [$this, 'save_package_meta'], 10, 2);
+        add_action('admin_menu', [$this, 'admin_menu']);
+        add_action('admin_init', [$this, 'register_settings']);
+        add_action('admin_enqueue_scripts', [$this, 'admin_assets']);
+        add_action('wp_enqueue_scripts', [$this, 'register_assets']);
+        add_filter('template_include', [$this, 'single_package_template']);
+        add_shortcode('nesta_packages', [$this, 'packages_shortcode']);
+        add_shortcode('nesta_package_detail', [$this, 'package_detail_shortcode']);
+        add_shortcode('nesta_booking_form', [$this, 'booking_shortcode']);
+        add_action('rest_api_init', [$this, 'register_rest_routes']);
+        add_action('elementor/widgets/register', [$this, 'register_elementor_widgets']);
+    }
+
+    public function activate() {
+        global $wpdb;
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $this->register_content_types();
+        $charset = $wpdb->get_charset_collate();
+        $bookings = $wpdb->prefix . 'nesta_bookings';
+        $holidays = $wpdb->prefix . 'nesta_holidays';
+        $payments = $wpdb->prefix . 'nesta_payments';
+        dbDelta("CREATE TABLE $bookings (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            booking_ref VARCHAR(40) NOT NULL,
+            package_id BIGINT UNSIGNED NOT NULL,
+            customer_name VARCHAR(190) NOT NULL,
+            customer_email VARCHAR(190) NOT NULL,
+            customer_phone VARCHAR(50) NOT NULL DEFAULT '',
+            start_date DATE NOT NULL,
+            end_date DATE NOT NULL,
+            start_time TIME NULL,
+            end_time TIME NULL,
+            quantity INT UNSIGNED NOT NULL DEFAULT 1,
+            amount BIGINT UNSIGNED NOT NULL,
+            discount_amount BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            coupon_code VARCHAR(60) NULL,
+            expires_at DATETIME NULL,
+            currency CHAR(3) NOT NULL DEFAULT 'NGN',
+            status VARCHAR(30) NOT NULL DEFAULT 'pending_payment',
+            payment_status VARCHAR(30) NOT NULL DEFAULT 'unpaid',
+            gateway VARCHAR(30) NULL,
+            created_at DATETIME NOT NULL,
+            updated_at DATETIME NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY booking_ref (booking_ref), KEY package_dates (package_id,start_date,end_date), KEY status (status)
+        ) $charset;");
+        dbDelta("CREATE TABLE $holidays (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            title VARCHAR(190) NOT NULL,
+            start_date DATE NOT NULL,
+            end_date DATE NOT NULL,
+            scope VARCHAR(20) NOT NULL DEFAULT 'all',
+            package_id BIGINT UNSIGNED NULL,
+            opening_time TIME NULL,
+            closing_time TIME NULL,
+            is_closed TINYINT(1) NOT NULL DEFAULT 1,
+            notes TEXT NULL,
+            source_key VARCHAR(100) NULL,
+            PRIMARY KEY (id), UNIQUE KEY source_key (source_key), KEY holiday_dates (start_date,end_date)
+        ) $charset;");
+        dbDelta("CREATE TABLE $payments (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            booking_id BIGINT UNSIGNED NOT NULL,
+            gateway VARCHAR(30) NOT NULL,
+            transaction_ref VARCHAR(100) NOT NULL,
+            gateway_transaction_id VARCHAR(100) NULL,
+            amount BIGINT UNSIGNED NOT NULL,
+            status VARCHAR(30) NOT NULL DEFAULT 'initiated',
+            raw_response LONGTEXT NULL,
+            created_at DATETIME NOT NULL,
+            PRIMARY KEY (id), UNIQUE KEY transaction_ref (transaction_ref), KEY booking_id (booking_id)
+        ) $charset;");
+        if (!get_option(self::OPTION)) add_option(self::OPTION, $this->defaults());
+        update_option('nesta_wsb_db_version', self::VERSION);
+        $this->seed_default_packages();
+        $this->seed_default_space_categories();
+        if (!wp_next_scheduled('nesta_wsb_daily_holiday_sync')) wp_schedule_event(time() + 300, 'daily', 'nesta_wsb_daily_holiday_sync');
+        $this->generate_recurring_holidays((int) current_time('Y'));
+        $this->generate_recurring_holidays((int) current_time('Y') + 1);
+        flush_rewrite_rules();
+    }
+
+    public function deactivate() {
+        $timestamp = wp_next_scheduled('nesta_wsb_daily_holiday_sync');
+        if ($timestamp) wp_unschedule_event($timestamp, 'nesta_wsb_daily_holiday_sync');
+        flush_rewrite_rules();
+    }
+
+    public function maybe_upgrade() {
+        if (get_option('nesta_wsb_db_version') !== self::VERSION) {
+            $this->activate_schema_only();
+            update_option('nesta_wsb_db_version', self::VERSION);
+            $this->generate_recurring_holidays((int)current_time('Y'));
+            $this->generate_recurring_holidays((int)current_time('Y') + 1);
+            $this->seed_default_packages();
+            $this->seed_default_space_categories();
+            flush_rewrite_rules();
+        }
+        if (!get_option('nesta_wsb_rewrite_flushed')) { flush_rewrite_rules(); update_option('nesta_wsb_rewrite_flushed', 1); }
+    }
+
+    private function activate_schema_only() {
+        global $wpdb;
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        $charset = $wpdb->get_charset_collate();
+        $bookings = $wpdb->prefix . 'nesta_bookings';
+        $holidays = $wpdb->prefix . 'nesta_holidays';
+        $payments = $wpdb->prefix . 'nesta_payments';
+        dbDelta("CREATE TABLE $bookings (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, booking_ref VARCHAR(40) NOT NULL, package_id BIGINT UNSIGNED NOT NULL, customer_name VARCHAR(190) NOT NULL, customer_email VARCHAR(190) NOT NULL, customer_phone VARCHAR(50) NOT NULL DEFAULT '', start_date DATE NOT NULL, end_date DATE NOT NULL, start_time TIME NULL, end_time TIME NULL, quantity INT UNSIGNED NOT NULL DEFAULT 1, amount BIGINT UNSIGNED NOT NULL, discount_amount BIGINT UNSIGNED NOT NULL DEFAULT 0, coupon_code VARCHAR(60) NULL, expires_at DATETIME NULL, currency CHAR(3) NOT NULL DEFAULT 'NGN', status VARCHAR(30) NOT NULL DEFAULT 'pending_payment', payment_status VARCHAR(30) NOT NULL DEFAULT 'unpaid', gateway VARCHAR(30) NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (id), UNIQUE KEY booking_ref (booking_ref), KEY package_dates (package_id,start_date,end_date), KEY status (status)) $charset;");
+        dbDelta("CREATE TABLE $holidays (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, title VARCHAR(190) NOT NULL, start_date DATE NOT NULL, end_date DATE NOT NULL, scope VARCHAR(20) NOT NULL DEFAULT 'all', package_id BIGINT UNSIGNED NULL, opening_time TIME NULL, closing_time TIME NULL, is_closed TINYINT(1) NOT NULL DEFAULT 1, notes TEXT NULL, source_key VARCHAR(100) NULL, PRIMARY KEY (id), UNIQUE KEY source_key (source_key), KEY holiday_dates (start_date,end_date)) $charset;");
+        dbDelta("CREATE TABLE $payments (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, booking_id BIGINT UNSIGNED NOT NULL, gateway VARCHAR(30) NOT NULL, transaction_ref VARCHAR(100) NOT NULL, gateway_transaction_id VARCHAR(100) NULL, amount BIGINT UNSIGNED NOT NULL, status VARCHAR(30) NOT NULL DEFAULT 'initiated', raw_response LONGTEXT NULL, created_at DATETIME NOT NULL, PRIMARY KEY (id), UNIQUE KEY transaction_ref (transaction_ref), KEY booking_id (booking_id)) $charset;");
+        if (!wp_next_scheduled('nesta_wsb_daily_holiday_sync')) wp_schedule_event(time() + 300, 'daily', 'nesta_wsb_daily_holiday_sync');
+    }
+
+    private function defaults() { return [
+        'primary_color' => '#52593a', 'accent_color' => '#eb6d57', 'text_color' => '#25271f', 'card_bg' => '#ffffff',
+        'font_family' => 'inherit', 'card_radius' => '16', 'card_shadow' => '0 8px 28px rgba(25,30,15,.09)',
+        'currency' => 'NGN', 'timezone' => 'Africa/Lagos', 'business_open' => '09:00', 'business_close' => '17:00',
+        'terms_url' => '', 'holiday_auto_close' => 1, 'holiday_auto_generate' => 1,
+        'paystack_enabled' => 0, 'paystack_test' => 1, 'paystack_public' => '', 'paystack_secret' => '',
+        'flutterwave_enabled' => 0, 'flutterwave_test' => 1, 'flutterwave_public' => '', 'flutterwave_secret' => '',
+        'remita_enabled' => 0, 'remita_test' => 1, 'remita_merchant_id' => '', 'remita_service_type_id' => '', 'remita_api_key' => ''
+    ]; }
+
+    public function register_content_types() {
+        register_post_type('nesta_package', [
+            'labels' => ['name' => __('Workspace Packages','nesta-workspace-booking'), 'singular_name' => __('Workspace Package','nesta-workspace-booking'), 'add_new_item' => __('Add Workspace Package','nesta-workspace-booking'), 'edit_item' => __('Edit Workspace Package','nesta-workspace-booking')],
+            'public' => true, 'publicly_queryable' => true, 'show_ui' => true, 'show_in_menu' => 'nesta-workspace-booking',
+            'show_in_rest' => true, 'has_archive' => 'spaces', 'rewrite' => ['slug' => 'spaces', 'with_front' => false],
+            'supports' => ['title','editor','thumbnail','excerpt','page-attributes'], 'menu_icon' => 'dashicons-building'
+        ]);
+        register_taxonomy('nesta_package_type', ['nesta_package'], [
+            'labels' => ['name' => __('Space Categories','nesta-workspace-booking'), 'singular_name' => __('Space Category','nesta-workspace-booking'), 'menu_name' => __('Space Categories','nesta-workspace-booking')],
+            'public' => true, 'hierarchical' => true, 'show_ui' => true, 'show_admin_column' => true, 'show_in_rest' => true,
+            'rewrite' => ['slug' => 'space-type']
+        ]);
+        register_post_type('nesta_coupon', [
+            'labels' => ['name' => __('Coupons','nesta-workspace-booking'), 'singular_name' => __('Coupon','nesta-workspace-booking'), 'add_new_item' => __('Add Coupon','nesta-workspace-booking')],
+            'public' => false, 'show_ui' => true, 'show_in_menu' => 'nesta-workspace-booking', 'supports' => ['title'],
+        ]);
+    }
+
+    public function add_package_meta_boxes() {
+        add_meta_box('nesta_package_booking_details', 'Package booking details', [$this, 'render_package_meta_box'], 'nesta_package', 'normal', 'high');
+        add_meta_box('nesta_coupon_details', 'Coupon settings', [$this, 'render_coupon_meta_box'], 'nesta_coupon', 'normal', 'high');
+    }
+
+    public function render_package_meta_box($post) {
+        wp_nonce_field('nesta_save_package_meta', 'nesta_package_meta_nonce');
+        $prices = get_post_meta($post->ID, '_nesta_prices', true); if (!is_array($prices)) $prices = [];
+        $benefits = get_post_meta($post->ID, '_nesta_benefits', true); if (!is_array($benefits)) $benefits = [];
+        $amenities = get_post_meta($post->ID, '_nesta_amenities', true); if (!is_array($amenities)) $amenities = [];
+        $featured = get_post_meta($post->ID, '_nesta_featured', true);
+        $capacity = get_post_meta($post->ID, '_nesta_capacity', true);
+        $available = get_post_meta($post->ID, '_nesta_available_spaces', true);
+        $hours = get_post_meta($post->ID, '_nesta_operating_hours', true) ?: '9:00 AM – 5:00 PM';
+        $closed_days = (array) get_post_meta($post->ID, '_nesta_closed_days', true);
+        echo '<p class="description">Add a short summary in the Excerpt field, full space details in the main editor, and prices below. These details appear on the dedicated package page.</p><table class="form-table">';
+        foreach (['hour'=>'Hourly price (₦)','day'=>'Daily price (₦)','week'=>'Weekly price (₦)','month'=>'Monthly price (₦)'] as $key=>$label) {
+            echo '<tr><th><label for="nesta_price_'.esc_attr($key).'">'.esc_html($label).'</label></th><td><input type="number" min="0" step="0.01" class="regular-text" id="nesta_price_'.esc_attr($key).'" name="nesta_prices['.esc_attr($key).']" value="'.esc_attr($prices[$key] ?? '').'"></td></tr>';
+        }
+        echo '<tr><th>Capacity</th><td><input type="number" min="0" name="nesta_capacity" value="'.esc_attr($capacity).'" class="small-text"> <span class="description">Maximum simultaneous bookings. Use 0 if not tracked.</span></td></tr>';
+        echo '<tr><th>Available units</th><td><input type="number" min="0" name="nesta_available_spaces" value="'.esc_attr($available).'" class="small-text"> <span class="description">Displayed on the package details page.</span></td></tr>';
+        echo '<tr><th>Operating hours</th><td><input type="text" name="nesta_operating_hours" value="'.esc_attr($hours).'" class="regular-text"></td></tr>';
+        echo '<tr><th>Closed weekdays</th><td>';
+        $days = [0=>'Sunday',1=>'Monday',2=>'Tuesday',3=>'Wednesday',4=>'Thursday',5=>'Friday',6=>'Saturday'];
+        foreach ($days as $day=>$label) echo '<label style="display:inline-block;margin:0 14px 8px 0"><input type="checkbox" name="nesta_closed_days[]" value="'.esc_attr($day).'" '.checked(in_array((string)$day, array_map('strval',$closed_days), true), true, false).'> '.esc_html($label).'</label>';
+        echo '</td></tr>';
+        echo '<tr><th><label for="nesta_benefits">Benefits (one per line)</label></th><td><textarea class="large-text" rows="4" id="nesta_benefits" name="nesta_benefits">'.esc_textarea(implode("\n", $benefits)).'</textarea></td></tr>';
+        echo '<tr><th><label for="nesta_amenities">Amenities (one per line)</label></th><td><textarea class="large-text" rows="4" id="nesta_amenities" name="nesta_amenities">'.esc_textarea(implode("\n", $amenities)).'</textarea></td></tr>';
+        echo '<tr><th>Featured package</th><td><label><input type="checkbox" name="nesta_featured" value="1" '.checked($featured, '1', false).'> Highlight this package as a popular choice</label></td></tr></table>';
+    }
+
+    public function render_coupon_meta_box($post) {
+        wp_nonce_field('nesta_save_coupon_meta', 'nesta_coupon_meta_nonce');
+        $type = get_post_meta($post->ID, '_nesta_coupon_type', true) ?: 'percent';
+        $value = get_post_meta($post->ID, '_nesta_coupon_value', true);
+        $expiry = get_post_meta($post->ID, '_nesta_coupon_expiry', true);
+        $limit = get_post_meta($post->ID, '_nesta_coupon_limit', true);
+        echo '<p>Use the coupon title as the code customers enter at checkout. Publish the coupon to activate it.</p><table class="form-table">';
+        echo '<tr><th>Discount type</th><td><select name="nesta_coupon_type"><option value="percent" '.selected($type,'percent',false).'>Percentage (%)</option><option value="fixed" '.selected($type,'fixed',false).'>Fixed amount (₦)</option></select></td></tr>';
+        echo '<tr><th>Discount value</th><td><input type="number" min="0.01" step="0.01" name="nesta_coupon_value" value="'.esc_attr($value).'" required></td></tr>';
+        echo '<tr><th>Expiry date</th><td><input type="date" name="nesta_coupon_expiry" value="'.esc_attr($expiry).'"> <span class="description">Leave blank for no expiry.</span></td></tr>';
+        echo '<tr><th>Usage limit</th><td><input type="number" min="0" name="nesta_coupon_limit" value="'.esc_attr($limit).'"> <span class="description">0 means unlimited. Usage counting is finalized when payment integration is enabled.</span></td></tr></table>';
+    }
+
+    public function save_package_meta($post_id, $post) {
+        if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
+        if (!current_user_can('edit_post', $post_id)) return;
+        if (isset($_POST['nesta_package_meta_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nesta_package_meta_nonce'])), 'nesta_save_package_meta')) {
+            $raw = isset($_POST['nesta_prices']) && is_array($_POST['nesta_prices']) ? wp_unslash($_POST['nesta_prices']) : [];
+            $prices = [];
+            foreach (['hour','day','week','month'] as $period) { $value = isset($raw[$period]) ? sanitize_text_field($raw[$period]) : ''; if ($value !== '' && is_numeric($value) && (float)$value > 0) $prices[$period] = (string)(float)$value; }
+            update_post_meta($post_id, '_nesta_prices', $prices);
+            foreach (['benefits'=>'_nesta_benefits','amenities'=>'_nesta_amenities'] as $field=>$meta_key) {
+                $raw_text = isset($_POST['nesta_'.$field]) ? sanitize_textarea_field(wp_unslash($_POST['nesta_'.$field])) : '';
+                update_post_meta($post_id, $meta_key, array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $raw_text)))));
+            }
+            update_post_meta($post_id, '_nesta_featured', isset($_POST['nesta_featured']) ? '1' : '0');
+            update_post_meta($post_id, '_nesta_capacity', absint($_POST['nesta_capacity'] ?? 0));
+            update_post_meta($post_id, '_nesta_available_spaces', absint($_POST['nesta_available_spaces'] ?? 0));
+            update_post_meta($post_id, '_nesta_operating_hours', sanitize_text_field(wp_unslash($_POST['nesta_operating_hours'] ?? '')));
+            $closed = isset($_POST['nesta_closed_days']) && is_array($_POST['nesta_closed_days']) ? array_values(array_unique(array_map('absint', wp_unslash($_POST['nesta_closed_days'])))) : [];
+            update_post_meta($post_id, '_nesta_closed_days', $closed);
+        }
+        if (get_post_type($post_id) === 'nesta_coupon' && isset($_POST['nesta_coupon_meta_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nesta_coupon_meta_nonce'])), 'nesta_save_coupon_meta')) {
+            update_post_meta($post_id, '_nesta_coupon_type', sanitize_key($_POST['nesta_coupon_type'] ?? 'percent'));
+            update_post_meta($post_id, '_nesta_coupon_value', max(0, (float)($_POST['nesta_coupon_value'] ?? 0)));
+            update_post_meta($post_id, '_nesta_coupon_expiry', sanitize_text_field($_POST['nesta_coupon_expiry'] ?? ''));
+            update_post_meta($post_id, '_nesta_coupon_limit', absint($_POST['nesta_coupon_limit'] ?? 0));
+        }
+    }
+
+    private function seed_default_space_categories() {
+        $defaults = [
+            'co-working-spaces' => 'Co-working Spaces',
+            'event-spaces' => 'Event Spaces',
+            'meeting-rooms' => 'Meeting Rooms'
+        ];
+        foreach ($defaults as $slug => $name) {
+            if (!term_exists($slug, 'nesta_package_type')) wp_insert_term($name, 'nesta_package_type', ['slug'=>$slug]);
+        }
+        $packages = get_posts(['post_type'=>'nesta_package','post_status'=>'any','posts_per_page'=>-1,'fields'=>'ids']);
+        foreach ($packages as $id) {
+            if (wp_get_object_terms($id, 'nesta_package_type', ['fields'=>'ids'])) continue;
+            $title = strtolower(get_the_title($id));
+            $slug = (strpos($title, 'event') !== false) ? 'event-spaces' : ((strpos($title, 'meeting') !== false) ? 'meeting-rooms' : 'co-working-spaces');
+            $term = get_term_by('slug', $slug, 'nesta_package_type');
+            if ($term) wp_set_object_terms($id, [(int)$term->term_id], 'nesta_package_type', false);
+        }
+    }
+
+    private function seed_default_packages() {
+        $existing = get_posts(['post_type'=>'nesta_package','post_status'=>'any','posts_per_page'=>1,'fields'=>'ids']);
+        if ($existing) return;
+        $packages = [
+            ['title'=>'Hub Day Pass','excerpt'=>'Perfect for those who need a productive space for the day.','content'=>'<p>Enjoy a productive day at Nesta with access to our shared hot-desk area and high-speed connectivity.</p>','prices'=>['hour'=>1000,'day'=>4000],'benefits'=>['Access to hot desks from 9 AM to 5 PM','High-speed Starlink Wi-Fi']],
+            ['title'=>'Hub Part-Time Plan','excerpt'=>'Ideal for freelancers and remote workers who need occasional access to a coworking space.','content'=>'<p>A flexible monthly option for people who need a professional place to work without visiting every day.</p>','prices'=>['month'=>37000],'benefits'=>['10 days of coworking access per month','High-speed Starlink Wi-Fi','Access to community events']],
+            ['title'=>'Hub Full-Time Plan','excerpt'=>'Hub Full-Time Membership','content'=>'<p>Unlimited hot-desk access for members who want a consistent, productive workspace.</p>','prices'=>['week'=>18500,'month'=>68000],'benefits'=>['Unlimited access to hot desks','High-speed Starlink Wi-Fi','Priority access to community events'],'featured'=>1],
+            ['title'=>'The Forge','excerpt'=>'The Forge is our dedicated desk, perfect for professionals who want their own reserved space.','content'=>'<p>A dedicated desk for professionals who prefer a consistent workspace and a place to keep their work essentials.</p>','prices'=>['day'=>4500,'week'=>20000,'month'=>75000],'benefits'=>['Your own reserved desk with a lockable drawer','Priority access to community events','High-speed Starlink Wi-Fi']],
+            ['title'=>'Forge Part-time','excerpt'=>'Ideal for freelancers and remote workers who need occasional access to a dedicated space.','content'=>'<p>Enjoy the consistency of a dedicated desk with a flexible monthly access allowance.</p>','prices'=>['month'=>40000],'benefits'=>['10 days of coworking access per month','High-speed Starlink Wi-Fi','Access to community events']],
+            ['title'=>'The Dock','excerpt'=>'The Dock is our private office, ideal for individuals or a team of two (2), and startups needing privacy and focus.','content'=>'<p>A private, furnished office for individuals, small teams and startups that need a quiet place to focus.</p>','prices'=>['day'=>6500,'week'=>30000,'month'=>110000],'benefits'=>['Private, furnished, dedicated office','High-speed Starlink Wi-Fi','Priority access to community events']],
+            ['title'=>'The Cabin','excerpt'=>'The Cabin is our executive private office, ideal for individuals, small teams of four (4) and startups needing privacy and focus.','content'=>'<p>An executive private office designed for individuals and small teams who value privacy, comfort and focus.</p>','prices'=>['day'=>10000,'week'=>45000,'month'=>170000],'benefits'=>['Private, fully furnished office','High-speed Starlink Wi-Fi','Priority access to community events']],
+            ['title'=>'Event Space Rental','excerpt'=>'Host your meetings, workshops, or book club gatherings at Nesta.','content'=>'<p>Host your meetings, workshops and community gatherings in Nesta’s modern event space.</p>','prices'=>['hour'=>10000],'benefits'=>['Access to our modern, fully-equipped event space','High-speed Starlink Wi-Fi (additional cost)','On-site support team']],
+            ['title'=>'Meeting Rooms','excerpt'=>'Host team meetings and mini-workshops at Nesta.','content'=>'<p>Book a professional meeting space for team meetings, discussions and mini-workshops.</p>','prices'=>['hour'=>10000],'benefits'=>['Access to our modern, fully-equipped meeting space','High-speed Starlink Wi-Fi (additional cost)','On-site support team']],
+        ];
+        foreach ($packages as $package) {
+            $id = wp_insert_post(['post_type'=>'nesta_package','post_status'=>'publish','post_title'=>$package['title'],'post_excerpt'=>$package['excerpt'],'post_content'=>$package['content'],'menu_order'=>count(get_posts(['post_type'=>'nesta_package','post_status'=>'any','numberposts'=>-1,'fields'=>'ids']))], true);
+            if (is_wp_error($id) || !$id) continue;
+            update_post_meta($id,'_nesta_prices',$package['prices']);
+            update_post_meta($id,'_nesta_benefits',$package['benefits']);
+            update_post_meta($id,'_nesta_amenities',[]);
+            update_post_meta($id,'_nesta_featured',!empty($package['featured'])?'1':'0');
+            update_post_meta($id,'_nesta_capacity',0);
+            update_post_meta($id,'_nesta_available_spaces','');
+            update_post_meta($id,'_nesta_operating_hours','');
+            update_post_meta($id,'_nesta_closed_days',[]);
+        }
+    }
+
+    private function formatted_default_hours() {
+        $s = $this->settings();
+        $open = strtotime($s['business_open']); $close = strtotime($s['business_close']);
+        return ($open ? date_i18n('g:i A',$open) : '9:00 AM') . ' – ' . ($close ? date_i18n('g:i A',$close) : '5:00 PM');
+    }
+
+    public function admin_menu() {
+        add_menu_page('Nesta Bookings','Nesta Bookings','manage_options','nesta-workspace-booking',[$this,'admin_dashboard'],'dashicons-calendar-alt',26);
+        add_submenu_page('nesta-workspace-booking','Bookings','Bookings','manage_options','nesta-wsb-bookings',[$this,'admin_bookings']);
+        add_submenu_page('nesta-workspace-booking','Holidays & Closures','Business Calendar', 'manage_options','nesta-wsb-holidays',[$this,'admin_holidays']);
+        add_submenu_page('nesta-workspace-booking','Settings','Settings','manage_options','nesta-wsb-settings',[$this,'settings_page']);
+    }
+
+    public function register_settings() { register_setting('nesta_wsb_group', self::OPTION, ['sanitize_callback'=>[$this,'sanitize_settings']]); }
+    public function sanitize_settings($input) {
+        $out = $this->settings();
+        foreach (['primary_color','accent_color','text_color','card_bg'] as $k) $out[$k] = sanitize_hex_color($input[$k] ?? '') ?: $out[$k];
+        foreach (['font_family','card_shadow','business_open','business_close','currency','terms_url'] as $k) $out[$k] = sanitize_text_field($input[$k] ?? $out[$k]);
+        $out['terms_url'] = esc_url_raw($input['terms_url'] ?? '');
+        $out['card_radius'] = (string) max(0, min(64, absint($input['card_radius'] ?? 16)));
+        foreach (['holiday_auto_close','holiday_auto_generate','paystack_enabled','paystack_test','flutterwave_enabled','flutterwave_test','remita_enabled','remita_test'] as $k) $out[$k] = empty($input[$k]) ? 0 : 1;
+        foreach (['paystack_public','paystack_secret','flutterwave_public','flutterwave_secret','remita_merchant_id','remita_service_type_id','remita_api_key'] as $k) $out[$k] = sanitize_text_field($input[$k] ?? '');
+        return $out;
+    }
+    private function settings() { return wp_parse_args(get_option(self::OPTION, []), $this->defaults()); }
+
+    public function admin_assets($hook) {
+        if (strpos((string)$hook, 'nesta') === false && strpos((string)$hook, 'nesta_package') === false && strpos((string)$hook, 'nesta_coupon') === false) return;
+        wp_enqueue_style('nesta-wsb-admin', plugins_url('assets/nesta-wsb-admin.css', __FILE__), [], self::VERSION);
+    }
+
+    public function register_assets() {
+        wp_register_style('nesta-wsb', plugins_url('assets/nesta-wsb.css', __FILE__), [], self::VERSION);
+        wp_register_script('nesta-wsb', plugins_url('assets/nesta-wsb.js', __FILE__), [], self::VERSION, true);
+        $s = $this->settings();
+        $css = ':root{--nesta-primary:'.esc_attr($s['primary_color']).';--nesta-accent:'.esc_attr($s['accent_color']).';--nesta-text:'.esc_attr($s['text_color']).';--nesta-card-bg:'.esc_attr($s['card_bg']).';--nesta-radius:'.absint($s['card_radius']).'px;--nesta-shadow:'.esc_attr($s['card_shadow']).';--nesta-font:'.esc_attr($s['font_family']).'}';
+        wp_add_inline_style('nesta-wsb', $css);
+        wp_localize_script('nesta-wsb','NestaWSB',['restUrl'=>esc_url_raw(rest_url('nesta-wsb/v1/')),'nonce'=>wp_create_nonce('wp_rest'),'termsUrl'=>esc_url_raw($s['terms_url'])]);
+    }
+
+    public function packages_shortcode($atts) {
+        $atts = shortcode_atts(['columns'=>3,'columns_tablet'=>2,'columns_mobile'=>1,'layout'=>'grid','ids'=>'','category'=>''], $atts, 'nesta_packages');
+        $args = ['post_type'=>'nesta_package','post_status'=>'publish','posts_per_page'=>-1,'orderby'=>'menu_order title','order'=>'ASC'];
+        if (!empty($atts['ids'])) $args['post__in'] = array_filter(array_map('absint', explode(',', $atts['ids'])));
+        if (!empty($atts['category'])) $args['tax_query'] = [['taxonomy'=>'nesta_package_type','field'=>'slug','terms'=>sanitize_title($atts['category'])]];
+        $q = new WP_Query($args);
+        wp_enqueue_style('nesta-wsb');
+        if (!$q->have_posts()) return current_user_can('manage_options') ? '<p>Add and publish packages under Nesta Bookings → Workspace Packages.</p>' : '';
+        $desktop = max(1,min(4,absint($atts['columns']))); $tablet = max(1,min(3,absint($atts['columns_tablet']))); $mobile = max(1,min(2,absint($atts['columns_mobile'])));
+        ob_start();
+        echo '<div class="nesta-packages nesta-layout-'.esc_attr($atts['layout']).'" style="--nesta-columns:'.$desktop.';--nesta-columns-tablet:'.$tablet.';--nesta-columns-mobile:'.$mobile.'">';
+        while ($q->have_posts()) { $q->the_post(); $id=get_the_ID(); $prices=get_post_meta($id,'_nesta_prices',true); if(!is_array($prices)) $prices=[]; $benefits=get_post_meta($id,'_nesta_benefits',true); $featured=get_post_meta($id,'_nesta_featured',true); $image=get_the_post_thumbnail_url($id,'large');
+            echo '<article class="nesta-package-card">';
+            if($image) echo '<a class="nesta-package-image" href="'.esc_url(get_permalink($id)).'"><img src="'.esc_url($image).'" alt="'.esc_attr(get_the_title()).'" loading="lazy"></a>';
+            echo '<div class="nesta-package-content">'; if($featured) echo '<span class="nesta-featured">Popular choice</span>'; echo '<h3><a href="'.esc_url(get_permalink($id)).'">'.esc_html(get_the_title()).'</a></h3><div class="nesta-package-description">'.wp_kses_post(get_the_excerpt() ?: wpautop(get_the_content())).'</div>';
+            if($prices) { echo '<div class="nesta-price-list">'; foreach($prices as $period=>$price) { if($price==='') continue; echo '<div class="nesta-price"><span>'.esc_html($this->period_label($period)).'</span><strong>₦'.esc_html(number_format_i18n((float)$price)).'</strong></div>'; } echo '</div>'; }
+            if($benefits) { echo '<ul class="nesta-benefits">'; foreach((array)$benefits as $benefit) echo '<li>'.esc_html($benefit).'</li>'; echo '</ul>'; }
+            echo '<a class="nesta-button" href="'.esc_url(get_permalink($id)).'">Book now <span aria-hidden="true">→</span></a></div></article>';
+        }
+        echo '</div>'; wp_reset_postdata(); return ob_get_clean();
+    }
+
+    private function period_label($period) { $labels = ['hour'=>'Per hour','day'=>'Per day','week'=>'Per week','month'=>'Per month']; return $labels[$period] ?? ucfirst($period); }
+
+    public function single_package_template($template) {
+        if (is_singular('nesta_package')) {
+            $plugin_template = plugin_dir_path(__FILE__) . 'templates/single-nesta-package.php';
+            if (file_exists($plugin_template)) return $plugin_template;
+        }
+        if (is_post_type_archive('nesta_package')) {
+            $plugin_template = plugin_dir_path(__FILE__) . 'templates/archive-nesta-package.php';
+            if (file_exists($plugin_template)) return $plugin_template;
+        }
+        return $template;
+    }
+
+    public function package_detail_shortcode($atts = []) {
+        $package_id = absint($atts['package_id'] ?? get_the_ID());
+        if (!$package_id || get_post_type($package_id) !== 'nesta_package') return '';
+        wp_enqueue_style('nesta-wsb'); wp_enqueue_script('nesta-wsb');
+        $prices = get_post_meta($package_id, '_nesta_prices', true); if (!is_array($prices)) $prices = [];
+        $benefits = (array)get_post_meta($package_id, '_nesta_benefits', true);
+        $image = get_the_post_thumbnail_url($package_id, 'full');
+        $terms = $this->settings()['terms_url'];
+        ob_start(); ?>
+        <div class="nesta-package-page-shell">
+          <div class="nesta-package-page-hero">
+            <nav class="nesta-breadcrumb" aria-label="Breadcrumb"><a href="<?php echo esc_url(home_url('/')); ?>">Home</a><span aria-hidden="true">/</span><a href="<?php echo esc_url(get_post_type_archive_link('nesta_package')); ?>">Spaces</a><span aria-hidden="true">/</span><span aria-current="page"><?php echo esc_html(get_the_title($package_id)); ?></span></nav>
+            <div class="nesta-package-detail-hero-copy"><span class="nesta-eyebrow">FIND YOUR SPACE AT NESTA</span><h1><?php echo esc_html(get_the_title($package_id)); ?></h1><?php if (has_excerpt($package_id)): ?><p class="nesta-detail-tagline"><?php echo esc_html(get_the_excerpt($package_id)); ?></p><?php endif; ?><a class="nesta-button nesta-hero-book-trigger" href="#nesta-booking-modal">Choose your plan <span aria-hidden="true">→</span></a></div>
+            <?php if ($image): ?><div class="nesta-detail-hero"><img src="<?php echo esc_url($image); ?>" alt="<?php echo esc_attr(get_the_title($package_id)); ?>"></div><?php endif; ?>
+          </div>
+          <div class="nesta-package-detail">
+          <main class="nesta-detail-main">
+            <section class="nesta-detail-section"><h2>Choose your plan</h2><p>Find the booking option that works best for you.</p><div class="nesta-plan-grid">
+              <?php foreach ($prices as $period=>$price): ?><button type="button" class="nesta-plan-option" data-period="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>"><span><?php echo esc_html(ucfirst($period)); ?> plan</span><strong>₦<?php echo esc_html(number_format_i18n((float)$price)); ?></strong><small><?php echo esc_html($this->period_label($period)); ?></small></button><?php endforeach; ?>
+            </div></section>
+            <section class="nesta-detail-section"><h2>About this space</h2><div class="nesta-detail-copy"><?php echo apply_filters('the_content', get_post_field('post_content', $package_id)); ?></div></section>
+            <?php if ($benefits): ?><section class="nesta-detail-section"><h2>Membership benefits</h2><ul class="nesta-benefits nesta-detail-benefits"><?php foreach ($benefits as $benefit): ?><li><?php echo esc_html($benefit); ?></li><?php endforeach; ?></ul></section><?php endif; ?>
+          </main>
+          <aside class="nesta-booking-sidebar nesta-booking-teaser">
+            <div class="nesta-booking-sidebar-head"><span class="nesta-eyebrow">READY WHEN YOU ARE</span><h2>Make this your workspace</h2><p>Choose a plan, select your dates and review your booking securely before proceeding.</p></div>
+            <div class="nesta-booking-teaser-body"><div class="nesta-teaser-price-label">Plans from</div><strong class="nesta-teaser-price"><?php echo $prices ? '₦'.esc_html(number_format_i18n((float)min($prices))) : 'Contact us'; ?></strong><p>Flexible options to suit the way you work.</p><button type="button" class="nesta-button nesta-open-booking">Book this space <span aria-hidden="true">→</span></button><small>Payment is required to confirm your reservation.</small></div>
+          </aside>
+          <div class="nesta-booking-modal" id="nesta-booking-modal" aria-hidden="true">
+            <div class="nesta-booking-modal-backdrop" data-nesta-close></div>
+            <section class="nesta-booking-modal-panel" role="dialog" aria-modal="true" aria-labelledby="nesta-booking-modal-title">
+              <button type="button" class="nesta-modal-close" aria-label="Close booking" data-nesta-close>×</button>
+              <div class="nesta-booking-sidebar-head"><span class="nesta-eyebrow">RESERVE YOUR SPACE</span><h2 id="nesta-booking-modal-title">Complete your booking</h2><p>Choose your plan and dates, then review your details.</p></div>
+            <form class="nesta-booking-form nesta-detail-booking-form" data-package="<?php echo esc_attr($package_id); ?>">
+              <div class="nesta-field"><label for="nesta_plan">Select plan</label><select id="nesta_plan" name="period" required><option value="">Please select a plan</option><?php foreach ($prices as $period=>$price): ?><option value="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>"><?php echo esc_html(ucfirst($period)); ?> — ₦<?php echo esc_html(number_format_i18n((float)$price)); ?></option><?php endforeach; ?></select></div>
+              <div class="nesta-field"><label for="nesta_start_date">Select date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small>Pick your preferred start date. Weekly and monthly memberships can span closed dates; access is unavailable while Nesta is closed.</small><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
+              <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" required><small class="nesta-duration-label">1 day</small></div>
+              <div class="nesta-field nesta-hour-fields" hidden><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time"></div>
+              <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
+              <div class="nesta-coupon"><label for="nesta_coupon_code">Got a coupon?</label><div class="nesta-coupon-row"><input id="nesta_coupon_code" type="text" name="coupon_code" placeholder="Enter coupon code"><button type="button" class="nesta-coupon-apply">Apply</button></div><small class="nesta-coupon-message" aria-live="polite"></small></div>
+              <div class="nesta-summary"><h3>Booking summary</h3><dl><div><dt>Space</dt><dd><?php echo esc_html(get_the_title($package_id)); ?></dd></div><div><dt>Plan</dt><dd data-summary-plan>Please select a plan</dd></div><div><dt>Start date</dt><dd data-summary-start>--</dd></div><div><dt>End date</dt><dd data-summary-end>--</dd></div><div class="nesta-discount-row" hidden><dt>Discount</dt><dd data-summary-discount>₦0</dd></div><div class="nesta-summary-total"><dt>Total</dt><dd data-summary-total>₦0</dd></div></dl></div>
+              <div class="nesta-field"><label for="nesta_customer_name">Full name</label><input id="nesta_customer_name" name="customer_name" autocomplete="name" required></div>
+              <div class="nesta-field"><label for="nesta_customer_email">Email address</label><input id="nesta_customer_email" type="email" name="customer_email" autocomplete="email" required></div>
+              <div class="nesta-field"><label for="nesta_customer_phone">Phone number</label><input id="nesta_customer_phone" type="tel" name="customer_phone" autocomplete="tel" required></div>
+              <label class="nesta-terms"><input type="checkbox" name="accept_terms" value="1" required> <span>I agree to the <?php if ($terms): ?><a href="<?php echo esc_url($terms); ?>" target="_blank" rel="noopener">Terms and Conditions</a><?php else: ?>Terms and Conditions<?php endif; ?>.</span></label>
+              <button class="nesta-button nesta-booking-submit" type="submit">Continue to payment</button>
+              <div class="nesta-booking-message" role="status" aria-live="polite"></div>
+              <p class="nesta-secure-note">Your reservation is not confirmed until payment has been verified.</p>
+            </form>
+            </section>
+          </div>
+          </div>
+        </div>
+        <?php return ob_get_clean();
+    }
+
+    public function booking_shortcode($atts) {
+        $package_id = absint($_GET['nesta_package'] ?? ($atts['package_id'] ?? 0));
+        if (!$package_id || get_post_type($package_id)!=='nesta_package') return '<p>Please select a workspace package to continue.</p>';
+        return $this->package_detail_shortcode(['package_id'=>$package_id]);
+    }
+
+    public function register_rest_routes() {
+        register_rest_route('nesta-wsb/v1','/availability',['methods'=>'GET','callback'=>[$this,'rest_availability'],'permission_callback'=>'__return_true']);
+        register_rest_route('nesta-wsb/v1','/bookings',['methods'=>'POST','callback'=>[$this,'rest_create_booking'],'permission_callback'=>'__return_true']);
+        register_rest_route('nesta-wsb/v1','/coupons/validate',['methods'=>'POST','callback'=>[$this,'rest_validate_coupon'],'permission_callback'=>'__return_true']);
+    }
+
+    public function rest_availability($request) {
+        global $wpdb;
+        $package = absint($request['package_id']); $date = sanitize_text_field($request['date']);
+        if (!$package || get_post_type($package) !== 'nesta_package' || !$this->valid_date($date)) return new WP_Error('invalid_request','Invalid package or date',['status'=>400]);
+        $holiday = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}nesta_holidays WHERE start_date<=%s AND end_date>=%s AND is_closed=1 AND (scope='all' OR (scope='package' AND package_id=%d)) LIMIT 1",$date,$date,$package));
+        $closed_days = (array)get_post_meta($package, '_nesta_closed_days', true);
+        $weekday = (int)wp_date('w', strtotime($date));
+        $closed_weekday = in_array($weekday, array_map('intval',$closed_days), true);
+        return rest_ensure_response(['available'=>!$holiday && !$closed_weekday,'holiday'=>$holiday ? $holiday->title : null,'reason'=>$holiday ? 'Public holiday' : ($closed_weekday ? 'This workspace is not open on this weekday.' : '')]);
+    }
+
+    public function rest_validate_coupon($request) {
+        $data = $request->get_json_params();
+        $code = strtoupper(sanitize_text_field($data['code'] ?? ''));
+        $subtotal = max(0, (float)($data['subtotal'] ?? 0));
+        $coupon = $this->find_coupon($code);
+        if (!$coupon) return new WP_Error('invalid_coupon','This coupon is invalid or inactive.',['status'=>404]);
+        $expiry = get_post_meta($coupon->ID, '_nesta_coupon_expiry', true);
+        if ($expiry && $expiry < current_time('Y-m-d')) return new WP_Error('expired_coupon','This coupon has expired.',['status'=>400]);
+        $limit = (int)get_post_meta($coupon->ID, '_nesta_coupon_limit', true);
+        $used = (int)get_post_meta($coupon->ID, '_nesta_coupon_used', true);
+        if ($limit > 0 && $used >= $limit) return new WP_Error('coupon_limit','This coupon has reached its usage limit.',['status'=>400]);
+        $type = get_post_meta($coupon->ID, '_nesta_coupon_type', true) ?: 'percent';
+        $value = (float)get_post_meta($coupon->ID, '_nesta_coupon_value', true);
+        $discount = $type === 'percent' ? $subtotal * min(100,$value) / 100 : min($subtotal,$value);
+        return rest_ensure_response(['valid'=>true,'code'=>$code,'discount'=>round($discount,2),'message'=>'Coupon applied successfully.']);
+    }
+
+    private function find_coupon($code) {
+        if (!$code) return false;
+        $matches = get_posts(['post_type'=>'nesta_coupon','post_status'=>'publish','posts_per_page'=>100,'fields'=>'all']);
+        foreach ($matches as $coupon) {
+            if (strtoupper(trim($coupon->post_title)) === $code) return $coupon;
+            $stored = strtoupper((string)get_post_meta($coupon->ID, '_nesta_coupon_code', true));
+            if ($stored && $stored === $code) return $coupon;
+        }
+        return false;
+    }
+
+    public function rest_create_booking($request) {
+        $data = $request->get_json_params();
+        $package = absint($data['package_id'] ?? 0); $name = sanitize_text_field($data['customer_name'] ?? ''); $email = sanitize_email($data['customer_email'] ?? ''); $phone = sanitize_text_field($data['customer_phone'] ?? '');
+        $start = sanitize_text_field($data['start_date'] ?? ''); $end = sanitize_text_field($data['end_date'] ?? '');
+        if (!$package || get_post_type($package)!=='nesta_package' || !$name || !is_email($email) || !$phone || !$this->valid_date($start) || !$this->valid_date($end) || $end < $start || empty($data['accept_terms'])) return new WP_Error('invalid_booking','Please complete all booking details and accept the terms.',['status'=>400]);
+        $period = sanitize_key($data['period'] ?? ''); $allowed = ['hour','day','week','month'];
+        if (!in_array($period,$allowed,true)) return new WP_Error('invalid_period','Please select an available booking plan.',['status'=>400]);
+        $prices = get_post_meta($package,'_nesta_prices',true); $unit_price = (float)($prices[$period] ?? 0);
+        if ($unit_price <= 0) return new WP_Error('price_unavailable','This booking option is not currently available.',['status'=>400]);
+        if ($period === 'hour') {
+            if ($start !== $end) return new WP_Error('invalid_hour_date','Hourly bookings must be for a single date.',['status'=>400]);
+            $start_time = sanitize_text_field($data['start_time'] ?? ''); $end_time = sanitize_text_field($data['end_time'] ?? '');
+            if (!$this->valid_time($start_time) || !$this->valid_time($end_time) || $end_time <= $start_time) return new WP_Error('invalid_time','Please choose a valid start and end time.',['status'=>400]);
+            $hours = (strtotime($end_time) - strtotime($start_time)) / 3600;
+            if ($hours <= 0 || $hours > 12) return new WP_Error('invalid_duration','Hourly bookings must be between 1 and 12 hours.',['status'=>400]);
+            $units = (int)ceil($hours);
+        } else {
+            $start_time = null; $end_time = null;
+            $duration = isset($data['duration']) ? absint($data['duration']) : 1;
+            if ($duration < 1 || $duration > 12) return new WP_Error('invalid_duration','Choose a duration between 1 and 12 booking periods.',['status'=>400]);
+            $expected_end = $this->booking_end_date($start, $period, $duration);
+            if (!$expected_end || $end !== $expected_end) {
+                return new WP_Error('invalid_booking_dates','The selected end date does not match the chosen booking duration. Please refresh the dates and try again.',['status'=>400]);
+            }
+            // Charge by the selected number of calendar units. Never infer
+            // months from approximate 30-day blocks.
+            $units = $duration;
+        }
+        // Membership periods may span Sundays/public holidays; only their chosen start date must be open. Day/hour bookings must use open dates throughout.
+        $closed = in_array($period, ['week','month'], true) ? $this->date_range_has_closure($package,$start,$start) : $this->date_range_has_closure($package,$start,$end);
+        if ($closed) return new WP_Error('closed_date','The selected date range includes a day when this workspace is closed. Please choose other dates.',['status'=>409]);
+        global $wpdb;
+        $capacity = (int)get_post_meta($package, '_nesta_capacity', true);
+        if ($capacity > 0) {
+            $now = current_time('mysql');
+            $occupied = (int)$wpdb->get_var($wpdb->prepare(
+                "SELECT COALESCE(SUM(quantity),0) FROM {$wpdb->prefix}nesta_bookings WHERE package_id=%d AND start_date<=%s AND end_date>=%s AND (status='confirmed' OR (status='pending_payment' AND expires_at>%s))",
+                $package, $end, $start, $now
+            ));
+            if ($occupied >= $capacity) return new WP_Error('no_capacity','Sorry, this workspace is fully booked for the selected dates. Please choose another date.',['status'=>409]);
+        }
+        $subtotal = $unit_price * $units; $coupon_code = strtoupper(sanitize_text_field($data['coupon_code'] ?? '')); $discount = 0;
+        if ($coupon_code) {
+            $coupon = $this->find_coupon($coupon_code);
+            if (!$coupon) return new WP_Error('invalid_coupon','The coupon code is invalid.',['status'=>400]);
+            $expiry = get_post_meta($coupon->ID,'_nesta_coupon_expiry',true); $limit=(int)get_post_meta($coupon->ID,'_nesta_coupon_limit',true); $used=(int)get_post_meta($coupon->ID,'_nesta_coupon_used',true);
+            if (($expiry && $expiry < current_time('Y-m-d')) || ($limit>0 && $used >= $limit)) return new WP_Error('invalid_coupon','This coupon is expired or has reached its usage limit.',['status'=>400]);
+            $type=get_post_meta($coupon->ID,'_nesta_coupon_type',true) ?: 'percent'; $value=(float)get_post_meta($coupon->ID,'_nesta_coupon_value',true);
+            $discount = $type==='percent' ? $subtotal*min(100,$value)/100 : min($subtotal,$value);
+        }
+        $total = max(0,$subtotal-$discount);
+        $ref = 'NSTA-'.strtoupper(wp_generate_password(12,false,false)); $now = current_time('mysql');
+        $expires_at = wp_date('Y-m-d H:i:s', current_time('timestamp') + (20 * MINUTE_IN_SECONDS));
+        $ok = $wpdb->insert($wpdb->prefix.'nesta_bookings',[
+            'booking_ref'=>$ref,'package_id'=>$package,'customer_name'=>$name,'customer_email'=>$email,'customer_phone'=>$phone,'start_date'=>$start,'end_date'=>$end,
+            'start_time'=>$start_time,'end_time'=>$end_time,'quantity'=>1,'amount'=>(int)round($total*100),'discount_amount'=>(int)round($discount*100),'coupon_code'=>$coupon_code ?: null,'expires_at'=>$expires_at,
+            'currency'=>'NGN','status'=>'pending_payment','payment_status'=>'unpaid','created_at'=>$now,'updated_at'=>$now
+        ]);
+        if (!$ok) return new WP_Error('booking_error','We could not create your booking. Please try again.',['status'=>500]);
+        return rest_ensure_response(['booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),'message'=>'Your booking request has been saved, but online payment is not available yet. No payment has been taken. Please contact Nesta to complete this reservation.']);
+    }
+
+    /** Calculate the inclusive end date for a calendar-based booking plan. */
+    private function booking_end_date($start, $period, $duration) {
+        try {
+            $date = new DateTimeImmutable($start);
+            if ($period === 'day') return $date->modify('+' . ($duration - 1) . ' days')->format('Y-m-d');
+            if ($period === 'week') return $date->modify('+' . (($duration * 7) - 1) . ' days')->format('Y-m-d');
+            if ($period === 'month') {
+                $day = (int) $date->format('j');
+                $target = $date->modify('first day of this month')->modify('+' . $duration . ' months');
+                $target = $target->setDate((int)$target->format('Y'), (int)$target->format('n'), min($day, (int)$target->format('t')));
+                return $target->modify('-1 day')->format('Y-m-d');
+            }
+        } catch (Exception $e) { return false; }
+        return false;
+    }
+
+    private function date_range_has_closure($package,$start,$end) {
+        global $wpdb;
+        $holiday = $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}nesta_holidays WHERE start_date<=%s AND end_date>=%s AND is_closed=1 AND (scope='all' OR (scope='package' AND package_id=%d)) LIMIT 1",$end,$start,$package));
+        if ($holiday) return true;
+        $closed_days = array_map('intval',(array)get_post_meta($package,'_nesta_closed_days',true));
+        if (!$closed_days) return false;
+        $cursor = new DateTimeImmutable($start); $last = new DateTimeImmutable($end);
+        while ($cursor <= $last) { if (in_array((int)$cursor->format('w'),$closed_days,true)) return true; $cursor = $cursor->modify('+1 day'); }
+        return false;
+    }
+    private function valid_date($date) { if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)) return false; $d=DateTime::createFromFormat('Y-m-d',$date); return $d && $d->format('Y-m-d')===$date; }
+    private function valid_time($time) { return is_string($time) && (bool)preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d$/',$time); }
+
+    public function register_elementor_widgets($manager) {
+        if (!class_exists('\\Elementor\\Widget_Base')) return;
+        require_once __DIR__.'/includes/class-nesta-elementor-packages.php';
+        $manager->register(new Nesta_Elementor_Packages_Widget());
+    }
+
+    public function admin_dashboard() {
+        global $wpdb;
+        $count=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}nesta_bookings");
+        $pending=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}nesta_bookings WHERE status='pending_payment'");
+        $packages=(int)wp_count_posts('nesta_package')->publish;
+        echo '<div class="wrap nesta-admin-wrap"><h1>Nesta Workspace Booking</h1><p class="nesta-admin-intro">Manage packages, bookings, business hours and customer reservations from one place.</p><div class="nesta-admin-stats"><div><span>Published packages</span><strong>'.esc_html($packages).'</strong></div><div><span>Total reservations</span><strong>'.esc_html($count).'</strong></div><div><span>Awaiting payment</span><strong>'.esc_html($pending).'</strong></div></div><div class="nesta-admin-actions"><a class="button button-primary" href="'.esc_url(admin_url('post-new.php?post_type=nesta_package')).'">Add workspace package</a><a class="button" href="'.esc_url(admin_url('admin.php?page=nesta-wsb-holidays')).'">Manage business calendar</a><a class="button" href="'.esc_url(admin_url('admin.php?page=nesta-wsb-settings')).'">Booking settings</a></div><div class="notice notice-info inline"><p><strong>Getting started:</strong> Add your packages, publish them, then use the Nesta Workspace Packages widget in Elementor. Each package automatically gets its own details and booking page.</p></div></div>';
+    }
+
+    public function admin_bookings() {
+        global $wpdb; $rows=$wpdb->get_results("SELECT * FROM {$wpdb->prefix}nesta_bookings ORDER BY created_at DESC LIMIT 100");
+        echo '<div class="wrap nesta-admin-wrap"><h1>Bookings</h1><p>Recent customer reservations and payment status.</p><table class="widefat striped"><thead><tr><th>Reference</th><th>Customer</th><th>Package</th><th>Dates</th><th>Amount</th><th>Status</th></tr></thead><tbody>';
+        foreach($rows as $r) echo '<tr><td><strong>'.esc_html($r->booking_ref).'</strong></td><td>'.esc_html($r->customer_name).'<br><small>'.esc_html($r->customer_email).'</small></td><td>'.esc_html(get_the_title($r->package_id)).'</td><td>'.esc_html($r->start_date).' – '.esc_html($r->end_date).'</td><td>₦'.esc_html(number_format_i18n($r->amount/100)).'</td><td>'.esc_html(ucwords(str_replace('_',' ',$r->status))).'</td></tr>';
+        if(!$rows) echo '<tr><td colspan="6">No bookings yet.</td></tr>';
+        echo '</tbody></table><p class="description">Online payment collection is not activated in this build. Do not treat pending reservations as paid bookings.</p></div>';
+    }
+
+    public function admin_holidays() {
+        global $wpdb;
+        if (isset($_POST['nesta_generate_holidays']) && check_admin_referer('nesta_generate_holidays')) {
+            $year = absint($_POST['holiday_year'] ?? current_time('Y'));
+            $added = $this->generate_recurring_holidays($year);
+            echo '<div class="notice notice-success"><p>Holiday calendar checked for '.esc_html($year).'. '.esc_html($added).' new dates added. Existing entries were preserved.</p></div>';
+        }
+        if (isset($_POST['nesta_add_holiday']) && check_admin_referer('nesta_add_holiday')) {
+            $title=sanitize_text_field($_POST['title']??''); $start=sanitize_text_field($_POST['start_date']??''); $end=sanitize_text_field($_POST['end_date']??'');
+            if ($title && $this->valid_date($start) && $this->valid_date($end) && $end >= $start) {
+                $wpdb->insert($wpdb->prefix.'nesta_holidays',['title'=>$title,'start_date'=>$start,'end_date'=>$end,'scope'=>sanitize_key($_POST['scope']??'all'),'package_id'=>absint($_POST['package_id']??0) ?: null,'is_closed'=>empty($_POST['is_closed'])?0:1,'notes'=>sanitize_textarea_field($_POST['notes']??''),'source_key'=>null]);
+                echo '<div class="notice notice-success"><p>Calendar entry saved.</p></div>';
+            } else echo '<div class="notice notice-error"><p>Please enter a valid title and date range.</p></div>';
+        }
+        if (isset($_POST['nesta_toggle_holiday']) && check_admin_referer('nesta_toggle_holiday')) {
+            $id=absint($_POST['holiday_id']??0); $current=(int)$wpdb->get_var($wpdb->prepare("SELECT is_closed FROM {$wpdb->prefix}nesta_holidays WHERE id=%d",$id));
+            if ($id) $wpdb->update($wpdb->prefix.'nesta_holidays',['is_closed'=>$current?0:1],['id'=>$id]);
+            echo '<div class="notice notice-success"><p>Holiday availability updated.</p></div>';
+        }
+        $rows=$wpdb->get_results("SELECT * FROM {$wpdb->prefix}nesta_holidays ORDER BY start_date ASC");
+        echo '<div class="wrap nesta-admin-wrap"><h1>Business Calendar & Holidays</h1><p>Automatically generate recurring Nigerian public-holiday dates, then decide whether Nesta will close or operate on each date.</p>';
+        echo '<div class="nesta-admin-panel"><h2>Automatic annual holiday calendar</h2><p>Fixed-date public holidays and Easter dates are generated automatically for the selected year. The daily background task checks the current and next year, so you do not need to re-enter these every year.</p><form method="post" class="nesta-inline-form">'; wp_nonce_field('nesta_generate_holidays'); echo '<label>Year <input type="number" min="2024" max="2100" name="holiday_year" value="'.esc_attr(current_time('Y')).'"></label><button class="button button-primary" name="nesta_generate_holidays" value="1">Generate / refresh holidays</button></form><p class="description">Eid dates and additional government-declared holidays can change at short notice. Review official announcements and add or adjust those dates here. Imported dates do not override an administrator’s existing changes.</p></div>';
+        echo '<div class="nesta-admin-panel"><h2>Add a special closure</h2><form method="post">'; wp_nonce_field('nesta_add_holiday'); echo '<table class="form-table"><tr><th>Holiday / closure name</th><td><input name="title" required class="regular-text"></td></tr><tr><th>Start date</th><td><input type="date" name="start_date" required></td></tr><tr><th>End date</th><td><input type="date" name="end_date" required></td></tr><tr><th>Applies to</th><td><select name="scope"><option value="all">Entire workspace</option></select></td></tr><tr><th>Close bookings?</th><td><label><input type="checkbox" name="is_closed" value="1" checked> Block new bookings for these dates</label></td></tr><tr><th>Notes</th><td><textarea name="notes" class="large-text"></textarea></td></tr></table><p><button class="button button-primary" name="nesta_add_holiday" value="1">Add calendar entry</button></p></form></div>';
+        echo '<div class="nesta-admin-panel"><h2>Upcoming calendar entries</h2><table class="widefat striped"><thead><tr><th>Holiday / closure</th><th>Date</th><th>Source</th><th>Booking availability</th><th>Action</th></tr></thead><tbody>';
+        foreach($rows as $r) { echo '<tr><td><strong>'.esc_html($r->title).'</strong></td><td>'.esc_html($r->start_date).($r->end_date!==$r->start_date?' – '.esc_html($r->end_date):'').'</td><td>'.esc_html($r->source_key?'Automatic calendar':'Added by admin').'</td><td>'.($r->is_closed?'<span class="nesta-status-closed">Closed</span>':'<span class="nesta-status-open">Open</span>').'</td><td><form method="post">'; wp_nonce_field('nesta_toggle_holiday'); echo '<input type="hidden" name="holiday_id" value="'.esc_attr($r->id).'"><button class="button" name="nesta_toggle_holiday" value="1">Mark '.($r->is_closed?'open':'closed').'</button></form></td></tr>'; }
+        if(!$rows) echo '<tr><td colspan="5">No calendar entries yet.</td></tr>';
+        echo '</tbody></table></div></div>';
+    }
+
+    public function scheduled_holiday_sync() {
+        global $wpdb;
+        $wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}nesta_bookings SET status='expired', updated_at=%s WHERE status='pending_payment' AND expires_at IS NOT NULL AND expires_at<=%s", current_time('mysql'), current_time('mysql')));
+        $s=$this->settings(); if (empty($s['holiday_auto_generate'])) return;
+        $year=(int)current_time('Y'); $this->generate_recurring_holidays($year); $this->generate_recurring_holidays($year+1);
+    }
+
+    private function generate_recurring_holidays($year) {
+        global $wpdb;
+        $dates = [
+            ['New Year’s Day', sprintf('%04d-01-01',$year)],
+            ['Workers’ Day', sprintf('%04d-05-01',$year)],
+            ['Democracy Day', sprintf('%04d-06-12',$year)],
+            ['Independence Day', sprintf('%04d-10-01',$year)],
+            ['Christmas Day', sprintf('%04d-12-25',$year)],
+            ['Boxing Day', sprintf('%04d-12-26',$year)],
+        ];
+        $easter = (new DateTimeImmutable('@'.easter_date($year)))->setTimezone(wp_timezone());
+        $good_friday = $easter->modify('-2 days')->format('Y-m-d');
+        $easter_monday = $easter->modify('+1 day')->format('Y-m-d');
+        $dates[] = ['Good Friday',$good_friday]; $dates[] = ['Easter Monday',$easter_monday];
+        $s=$this->settings(); $closed = !empty($s['holiday_auto_close']) ? 1 : 0; $added=0;
+        foreach ($dates as $item) {
+            $key='NG-'.$year.'-'.sanitize_title($item[0]);
+            $exists=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}nesta_holidays WHERE source_key=%s",$key));
+            if (!$exists) {
+                $ok=$wpdb->insert($wpdb->prefix.'nesta_holidays',['title'=>$item[0],'start_date'=>$item[1],'end_date'=>$item[1],'scope'=>'all','is_closed'=>$closed,'notes'=>'Automatically generated recurring Nigerian public-holiday date. Confirm official announcements and operating policy.','source_key'=>$key]);
+                if ($ok) $added++;
+            }
+        }
+        return $added;
+    }
+
+    public function settings_page() {
+        $s=$this->settings();
+        echo '<div class="wrap nesta-admin-wrap"><h1>Nesta Booking Settings</h1><p>Set the booking experience to match Nesta. Changes apply to package cards and booking pages.</p><form method="post" action="options.php">';
+        settings_fields('nesta_wsb_group');
+        echo '<div class="nesta-admin-panel"><h2>Brand & appearance</h2><p class="description">Default styles can still be overridden in Elementor on individual package widgets.</p><table class="form-table">';
+        $fields=['primary_color'=>'Primary colour','accent_color'=>'Accent colour','text_color'=>'Text colour','card_bg'=>'Card background'];
+        foreach($fields as $k=>$label) echo '<tr><th>'.esc_html($label).'</th><td><input type="color" name="'.self::OPTION.'['.$k.']" value="'.esc_attr($s[$k]).'"></td></tr>';
+        echo '<tr><th>Font family</th><td><input class="regular-text" name="'.self::OPTION.'[font_family]" value="'.esc_attr($s['font_family']).'"><p class="description">Use <code>inherit</code> to follow your active theme and Elementor global typography.</p></td></tr><tr><th>Card radius</th><td><input type="number" min="0" max="64" name="'.self::OPTION.'[card_radius]" value="'.esc_attr($s['card_radius']).'"> px</td></tr><tr><th>Card shadow</th><td><input class="large-text" name="'.self::OPTION.'[card_shadow]" value="'.esc_attr($s['card_shadow']).'"></td></tr><tr><th>Terms and conditions URL</th><td><input type="url" class="regular-text" name="'.self::OPTION.'[terms_url]" value="'.esc_attr($s['terms_url']).'" placeholder="https://nestaworkspace.com/terms/"></td></tr></table></div>';
+        echo '<div class="nesta-admin-panel"><h2>Business hours & holidays</h2><table class="form-table"><tr><th>Default opening time</th><td><input type="time" name="'.self::OPTION.'[business_open]" value="'.esc_attr($s['business_open']).'"></td></tr><tr><th>Default closing time</th><td><input type="time" name="'.self::OPTION.'[business_close]" value="'.esc_attr($s['business_close']).'"></td></tr><tr><th>Automatically generate recurring holidays</th><td><label><input type="checkbox" name="'.self::OPTION.'[holiday_auto_generate]" value="1" '.checked($s['holiday_auto_generate'],1,false).'> Generate current and next year’s recurring dates automatically</label></td></tr><tr><th>Close on generated holidays by default</th><td><label><input type="checkbox" name="'.self::OPTION.'[holiday_auto_close]" value="1" '.checked($s['holiday_auto_close'],1,false).'> Mark automatically generated dates as closed (you can reopen any date in Business Calendar)</label></td></tr></table></div>';
+        echo '<div class="nesta-admin-panel"><h2>Payment gateway credentials</h2><p class="description">Credentials are stored server-side. Payment collection remains disabled until each gateway integration has been completed and tested.</p><table class="form-table">';
+        $gateway_fields=['paystack_enabled'=>'Enable Paystack','paystack_test'=>'Paystack test mode','paystack_public'=>'Paystack public key','paystack_secret'=>'Paystack secret key','flutterwave_enabled'=>'Enable Flutterwave','flutterwave_test'=>'Flutterwave test mode','flutterwave_public'=>'Flutterwave public key','flutterwave_secret'=>'Flutterwave secret key','remita_enabled'=>'Enable Remita','remita_test'=>'Remita test mode','remita_merchant_id'=>'Remita merchant ID','remita_service_type_id'=>'Remita service type ID','remita_api_key'=>'Remita API key'];
+        foreach($gateway_fields as $k=>$label) { $type=(strpos($k,'enabled')!==false||strpos($k,'test')!==false)?'checkbox':((strpos($k,'secret')!==false||strpos($k,'api_key')!==false)?'password':'text'); echo '<tr><th>'.esc_html($label).'</th><td><input type="'.esc_attr($type).'" name="'.self::OPTION.'['.$k.']" value="'.($type==='checkbox'?'1':esc_attr($s[$k])).'" '.($type==='checkbox' && $s[$k]?'checked':'').' '.($type==='text'?'class="regular-text"':'').'></td></tr>'; }
+        echo '</table></div>'; submit_button('Save booking settings'); echo '</form></div>';
+    }
+}
+Nesta_Workspace_Booking::instance();
