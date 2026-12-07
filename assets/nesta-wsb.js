@@ -375,7 +375,7 @@
         reopenCheckoutForRetry(error.message);
         return;
       }
-      if (attempt === 2 || attempt === 6) showPaymentProcessing('We're still waiting for Paystack to confirm the transaction. Your payment is not being charged again.');
+      if (attempt === 2 || attempt === 6) showPaymentProcessing('Payment confirmation is still pending for Paystack to confirm the transaction. Your payment is not being charged again.');
       window.setTimeout(() => pollPayment(reference, attempt + 1), 1500);
     };
 
@@ -384,7 +384,7 @@
       if (pendingPaymentReference) {
         submit.disabled = true;
         submit.textContent = 'Checking payment…';
-        showPaymentProcessing('We're checking your payment securely with Paystack. Please wait here; you won't be charged again.');
+        showPaymentProcessing('We are checking your payment securely with Paystack. Please wait here; you will not be charged again.');
         try {
           const complete = await verifyPayment(pendingPaymentReference);
           if (complete) return;
