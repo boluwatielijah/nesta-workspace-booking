@@ -45,6 +45,8 @@
     let unitPrice = 0;
     let discount = 0;
     let appliedCoupon = '';
+    let pendingPaymentReference = '';
+    let pendingAccessCode = '';
 
     const summary = (selector, value) => { const node = form.querySelector(selector); if (node) node.textContent = value; };
     const calculate = () => {
@@ -245,7 +247,7 @@
 
     const pollPayment = async (reference, attempt) => {
       if (attempt >= 24) {
-        if (message) message.textContent = 'Payment is still being confirmed. Please wait briefly and try Continue to payment again; do not make another payment if your bank has already debited you.';
+        if (message) message.textContent = 'Payment is still being confirmed. Use Check payment status to safely verify the same transaction. Do not create a second booking if your bank has already debited you.';
         submit.disabled = false;
         submit.textContent = 'Check payment status';
         return;
@@ -264,6 +266,39 @@
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
+      if (pendingPaymentReference) {
+        submit.disabled = true;
+        submit.textContent = 'Checking payment…';
+        try {
+          const complete = await verifyPayment(pendingPaymentReference);
+          if (complete) return;
+          if (window.PaystackPop && pendingAccessCode) {
+            const popup = new PaystackPop();
+            popup.resumeTransaction(pendingAccessCode, {
+              onSuccess: () => pollPayment(pendingPaymentReference, 0),
+              onCancel: () => {
+                if (message) message.textContent = 'Checkout was closed. Your existing booking is still awaiting payment; you can check it again when ready.';
+                submit.disabled = false;
+                submit.textContent = 'Check payment status';
+              },
+              onError: error => {
+                if (message) message.textContent = error && error.message ? error.message : 'Paystack could not open checkout.';
+                submit.disabled = false;
+                submit.textContent = 'Check payment status';
+              }
+            });
+            pollPayment(pendingPaymentReference, 0);
+          }
+        } catch (error) {
+          if (message) message.textContent = error.message;
+        } finally {
+          if (!receiptPanel || receiptPanel.hidden) {
+            submit.disabled = false;
+            submit.textContent = 'Check payment status';
+          }
+        }
+        return;
+      }
       if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
       if (!start || !start.value || !end || !end.value) { if (message) message.textContent = 'Please select your booking dates.'; return; }
       if (end.value < start.value) { if (message) message.textContent = 'End date must be on or after the start date.'; return; }
@@ -293,6 +328,8 @@
           return;
         }
         if (!window.PaystackPop) throw new Error('Secure checkout could not load. Please refresh the page and try again.');
+        pendingPaymentReference = result.payment.reference;
+        pendingAccessCode = result.payment.access_code;
         if (message) message.textContent = 'Your booking is ready. Complete payment in the secure Paystack window.';
         const popup = new PaystackPop();
         popup.resumeTransaction(result.payment.access_code, {
@@ -300,12 +337,12 @@
           onCancel: () => {
             if (message) message.textContent = 'Checkout was closed. Your booking is still awaiting payment; you can continue when ready.';
             submit.disabled = false;
-            submit.textContent = 'Continue to payment';
+            submit.textContent = 'Check payment status';
           },
           onError: error => {
             if (message) message.textContent = error && error.message ? error.message : 'Paystack could not open checkout.';
             submit.disabled = false;
-            submit.textContent = 'Continue to payment';
+            submit.textContent = 'Check payment status';
           }
         });
         pollPayment(result.payment.reference, 0);
