@@ -53,6 +53,8 @@ final class Nesta_Workspace_Booking {
             customer_phone VARCHAR(50) NOT NULL DEFAULT '',
             start_date DATE NOT NULL,
             end_date DATE NOT NULL,
+            period VARCHAR(20) NOT NULL DEFAULT 'day',
+            duration INT UNSIGNED NOT NULL DEFAULT 1,
             start_time TIME NULL,
             end_time TIME NULL,
             quantity INT UNSIGNED NOT NULL DEFAULT 1,
@@ -130,7 +132,7 @@ final class Nesta_Workspace_Booking {
         $bookings = $wpdb->prefix . 'nesta_bookings';
         $holidays = $wpdb->prefix . 'nesta_holidays';
         $payments = $wpdb->prefix . 'nesta_payments';
-        dbDelta("CREATE TABLE $bookings (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, booking_ref VARCHAR(40) NOT NULL, package_id BIGINT UNSIGNED NOT NULL, customer_name VARCHAR(190) NOT NULL, customer_email VARCHAR(190) NOT NULL, customer_phone VARCHAR(50) NOT NULL DEFAULT '', start_date DATE NOT NULL, end_date DATE NOT NULL, start_time TIME NULL, end_time TIME NULL, quantity INT UNSIGNED NOT NULL DEFAULT 1, amount BIGINT UNSIGNED NOT NULL, discount_amount BIGINT UNSIGNED NOT NULL DEFAULT 0, coupon_code VARCHAR(60) NULL, expires_at DATETIME NULL, currency CHAR(3) NOT NULL DEFAULT 'NGN', status VARCHAR(30) NOT NULL DEFAULT 'pending_payment', payment_status VARCHAR(30) NOT NULL DEFAULT 'unpaid', gateway VARCHAR(30) NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (id), UNIQUE KEY booking_ref (booking_ref), KEY package_dates (package_id,start_date,end_date), KEY status (status)) $charset;");
+        dbDelta("CREATE TABLE $bookings (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, booking_ref VARCHAR(40) NOT NULL, package_id BIGINT UNSIGNED NOT NULL, customer_name VARCHAR(190) NOT NULL, customer_email VARCHAR(190) NOT NULL, customer_phone VARCHAR(50) NOT NULL DEFAULT '', start_date DATE NOT NULL, end_date DATE NOT NULL, period VARCHAR(20) NOT NULL DEFAULT 'day', duration INT UNSIGNED NOT NULL DEFAULT 1, start_time TIME NULL, end_time TIME NULL, quantity INT UNSIGNED NOT NULL DEFAULT 1, amount BIGINT UNSIGNED NOT NULL, discount_amount BIGINT UNSIGNED NOT NULL DEFAULT 0, coupon_code VARCHAR(60) NULL, expires_at DATETIME NULL, currency CHAR(3) NOT NULL DEFAULT 'NGN', status VARCHAR(30) NOT NULL DEFAULT 'pending_payment', payment_status VARCHAR(30) NOT NULL DEFAULT 'unpaid', gateway VARCHAR(30) NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, PRIMARY KEY (id), UNIQUE KEY booking_ref (booking_ref), KEY package_dates (package_id,start_date,end_date), KEY status (status)) $charset;");
         dbDelta("CREATE TABLE $holidays (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, title VARCHAR(190) NOT NULL, start_date DATE NOT NULL, end_date DATE NOT NULL, scope VARCHAR(20) NOT NULL DEFAULT 'all', package_id BIGINT UNSIGNED NULL, opening_time TIME NULL, closing_time TIME NULL, is_closed TINYINT(1) NOT NULL DEFAULT 1, notes TEXT NULL, source_key VARCHAR(100) NULL, PRIMARY KEY (id), UNIQUE KEY source_key (source_key), KEY holiday_dates (start_date,end_date)) $charset;");
         dbDelta("CREATE TABLE $payments (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, booking_id BIGINT UNSIGNED NOT NULL, gateway VARCHAR(30) NOT NULL, transaction_ref VARCHAR(100) NOT NULL, gateway_transaction_id VARCHAR(100) NULL, amount BIGINT UNSIGNED NOT NULL, status VARCHAR(30) NOT NULL DEFAULT 'initiated', raw_response LONGTEXT NULL, created_at DATETIME NOT NULL, PRIMARY KEY (id), UNIQUE KEY transaction_ref (transaction_ref), KEY booking_id (booking_id)) $charset;");
         if (!wp_next_scheduled('nesta_wsb_daily_holiday_sync')) wp_schedule_event(time() + 300, 'daily', 'nesta_wsb_daily_holiday_sync');
@@ -484,6 +486,9 @@ final class Nesta_Workspace_Booking {
         register_rest_route('nesta-wsb/v1','/availability',['methods'=>'GET','callback'=>[$this,'rest_availability'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/bookings',['methods'=>'POST','callback'=>[$this,'rest_create_booking'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/coupons/validate',['methods'=>'POST','callback'=>[$this,'rest_validate_coupon'],'permission_callback'=>'__return_true']);
+        register_rest_route('nesta-wsb/v1','/payments/verify',['methods'=>'POST','callback'=>[$this,'rest_verify_payment'],'permission_callback'=>'__return_true']);
+        register_rest_route('nesta-wsb/v1','/payments/webhook',['methods'=>'POST','callback'=>[$this,'rest_paystack_webhook'],'permission_callback'=>'__return_true']);
+        register_rest_route('nesta-wsb/v1','/receipts/(?P<reference>[A-Za-z0-9-]+)',['methods'=>'GET','callback'=>[$this,'rest_download_receipt'],'permission_callback'=>'__return_true']);
     }
 
     public function rest_availability($request) {
@@ -580,11 +585,225 @@ final class Nesta_Workspace_Booking {
         $expires_at = wp_date('Y-m-d H:i:s', current_time('timestamp') + (20 * MINUTE_IN_SECONDS));
         $ok = $wpdb->insert($wpdb->prefix.'nesta_bookings',[
             'booking_ref'=>$ref,'package_id'=>$package,'customer_name'=>$name,'customer_email'=>$email,'customer_phone'=>$phone,'start_date'=>$start,'end_date'=>$end,
-            'start_time'=>$start_time,'end_time'=>$end_time,'quantity'=>1,'amount'=>(int)round($total*100),'discount_amount'=>(int)round($discount*100),'coupon_code'=>$coupon_code ?: null,'expires_at'=>$expires_at,
+            'period'=>$period,'duration'=>($period==='hour' ? $units : $duration),'start_time'=>$start_time,'end_time'=>$end_time,'quantity'=>1,'amount'=>(int)round($total*100),'discount_amount'=>(int)round($discount*100),'coupon_code'=>$coupon_code ?: null,'expires_at'=>$expires_at,
             'currency'=>'NGN','status'=>'pending_payment','payment_status'=>'unpaid','created_at'=>$now,'updated_at'=>$now
         ]);
         if (!$ok) return new WP_Error('booking_error','We could not create your booking. Please try again.',['status'=>500]);
+        $gateway = sanitize_key($data['payment_gateway'] ?? '');
+        if ($gateway === 'paystack') {
+            $settings = $this->settings();
+            if (empty($settings['paystack_enabled']) || empty($settings['paystack_public']) || empty($settings['paystack_secret'])) {
+                return new WP_Error('gateway_not_configured','Paystack is not fully configured. No payment has been taken. Please contact Nesta.',['status'=>503]);
+            }
+            $initialise = wp_remote_post('https://api.paystack.co/transaction/initialize', [
+                'timeout'=>30,
+                'headers'=>['Authorization'=>'Bearer '.$settings['paystack_secret'],'Content-Type'=>'application/json','Cache-Control'=>'no-cache'],
+                'body'=>wp_json_encode([
+                    'email'=>$email,
+                    'amount'=>(int)round($total*100),
+                    'currency'=>'NGN',
+                    'reference'=>$ref,
+                    'callback_url'=>add_query_arg('nesta_payment_return','1',get_permalink($package)),
+                    'metadata'=>['booking_reference'=>$ref,'package_id'=>$package,'customer_name'=>$name]
+                ])
+            ]);
+            if (is_wp_error($initialise)) {
+                $wpdb->delete($wpdb->prefix.'nesta_bookings',['booking_ref'=>$ref]);
+                return new WP_Error('payment_initialisation_failed','We could not connect to Paystack. Please try again. No payment has been taken.',['status'=>502]);
+            }
+            $initialise_body = json_decode(wp_remote_retrieve_body($initialise),true);
+            if (wp_remote_retrieve_response_code($initialise)>=300 || empty($initialise_body['status']) || empty($initialise_body['data']['access_code'])) {
+                return new WP_Error('payment_initialisation_failed',sanitize_text_field($initialise_body['message'] ?? 'Paystack could not prepare checkout. Please try again.'),['status'=>502]);
+            }
+            $wpdb->insert($wpdb->prefix.'nesta_payments',[
+                'booking_id'=>$wpdb->insert_id,'gateway'=>'paystack','transaction_ref'=>$ref,
+                'amount'=>(int)round($total*100),'status'=>'initiated','raw_response'=>wp_json_encode($initialise_body),'created_at'=>$now
+            ]);
+            return rest_ensure_response([
+                'booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),
+                'payment'=>['gateway'=>'paystack','reference'=>$ref,'access_code'=>sanitize_text_field($initialise_body['data']['access_code']),'amount'=>(int)round($total*100)],
+                'message'=>'Your booking is ready. Complete payment in the secure Paystack window.'
+            ]);
+        }
+        if ($gateway && $gateway !== 'paystack') return new WP_Error('unsupported_gateway','That payment method is not available yet.',['status'=>400]);
         return rest_ensure_response(['booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),'message'=>'Your booking request has been saved, but online payment is not available yet. No payment has been taken. Please contact Nesta to complete this reservation.']);
+    }
+
+    public function rest_verify_payment($request) {
+        $data = $request->get_json_params();
+        $reference = sanitize_text_field($data['reference'] ?? '');
+        if (!$reference) return new WP_Error('missing_reference','A payment reference is required.',['status'=>400]);
+        $receipt = $this->verify_paystack_transaction($reference);
+        if (is_wp_error($receipt)) return $receipt;
+        return rest_ensure_response(['success'=>true,'receipt'=>$receipt]);
+    }
+
+    public function rest_paystack_webhook($request) {
+        $settings = $this->settings();
+        if (empty($settings['paystack_secret'])) return new WP_Error('gateway_not_configured','Paystack webhook is not configured.',['status'=>503]);
+        $signature = (string)$request->get_header('x-paystack-signature');
+        $expected = hash_hmac('sha512',$request->get_body(),$settings['paystack_secret']);
+        if (!$signature || !hash_equals($expected,$signature)) return new WP_Error('invalid_signature','Invalid Paystack signature.',['status'=>401]);
+        $event = json_decode($request->get_body(),true);
+        if (!is_array($event) || ($event['event'] ?? '') !== 'charge.success') return rest_ensure_response(['received'=>true]);
+        $reference = sanitize_text_field($event['data']['reference'] ?? '');
+        if ($reference) {
+            $result = $this->verify_paystack_transaction($reference);
+            if (is_wp_error($result) && $result->get_error_code() !== 'payment_pending') return $result;
+        }
+        return rest_ensure_response(['received'=>true]);
+    }
+
+    private function verify_paystack_transaction($reference) {
+        global $wpdb;
+        $payment_table = $wpdb->prefix.'nesta_payments';
+        $booking_table = $wpdb->prefix.'nesta_bookings';
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+             FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s AND p.gateway='paystack' LIMIT 1",
+            $reference
+        ));
+        if (!$row) return new WP_Error('unknown_reference','We could not find a booking for this payment reference.',['status'=>404]);
+        if ($row->payment_status === 'paid' && $row->booking_status === 'confirmed') return $this->receipt_payload($row);
+        $settings = $this->settings();
+        if (empty($settings['paystack_secret'])) return new WP_Error('gateway_not_configured','Paystack verification is not configured.',['status'=>503]);
+        $response = wp_remote_get('https://api.paystack.co/transaction/verify/'.rawurlencode($reference),[
+            'timeout'=>30,
+            'headers'=>['Authorization'=>'Bearer '.$settings['paystack_secret'],'Cache-Control'=>'no-cache']
+        ]);
+        if (is_wp_error($response)) return new WP_Error('verification_unavailable','We could not verify the payment just yet. Please wait a moment and try again.',['status'=>503]);
+        $body = json_decode(wp_remote_retrieve_body($response),true);
+        $transaction = $body['data'] ?? [];
+        if (wp_remote_retrieve_response_code($response)>=300 || empty($body['status']) || empty($transaction)) return new WP_Error('verification_failed','Paystack could not verify this transaction.',['status'=>502]);
+        if (($transaction['reference'] ?? '') !== $reference || ($transaction['status'] ?? '') !== 'success') return new WP_Error('payment_pending','Payment has not been confirmed by Paystack yet.',['status'=>409]);
+        if ((int)($transaction['amount'] ?? 0) !== (int)$row->payment_amount || strtoupper((string)($transaction['currency'] ?? '')) !== 'NGN') {
+            return new WP_Error('payment_amount_mismatch','The verified payment amount or currency does not match this booking. Please contact Nesta.',['status'=>409]);
+        }
+        $wpdb->update($payment_table,[
+            'status'=>'success',
+            'gateway_transaction_id'=>sanitize_text_field((string)($transaction['id'] ?? '')),
+            'raw_response'=>wp_json_encode($body)
+        ],['id'=>(int)$row->payment_id]);
+        $updated = $wpdb->update($booking_table,[
+            'status'=>'confirmed','payment_status'=>'paid','gateway'=>'paystack','updated_at'=>current_time('mysql')
+        ],['id'=>(int)$row->booking_id,'payment_status'=>'unpaid']);
+        if ($updated === 1) {
+            if (!empty($row->coupon_code)) {
+                $coupon = $this->find_coupon(strtoupper($row->coupon_code));
+                if ($coupon) update_post_meta($coupon->ID,'_nesta_coupon_used',(int)get_post_meta($coupon->ID,'_nesta_coupon_used',true)+1);
+            }
+            $fresh = $wpdb->get_row($wpdb->prepare(
+                "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+                 FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s LIMIT 1",
+                $reference
+            ));
+            $this->email_booking_receipt($fresh);
+            $row = $fresh;
+        } else {
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+                 FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s LIMIT 1",
+                $reference
+            ));
+        }
+        return $this->receipt_payload($row);
+    }
+
+    private function receipt_payload($row) {
+        return [
+            'reference'=>$row->booking_ref,
+            'customer_name'=>$row->customer_name,
+            'customer_email'=>$row->customer_email,
+            'customer_phone'=>$row->customer_phone,
+            'package'=>get_the_title($row->package_id),
+            'plan'=>ucfirst($row->period).' plan',
+            'duration'=>(int)$row->duration,
+            'start_date'=>$row->start_date,
+            'end_date'=>$row->end_date,
+            'amount'=>number_format_i18n(((int)$row->booking_amount)/100),
+            'currency'=>'NGN',
+            'gateway'=>'Paystack',
+            'transaction_id'=>$row->gateway_transaction_id,
+            'paid_at'=>current_time('mysql')
+        ];
+    }
+
+    private function email_booking_receipt($row) {
+        if (!$row || !is_email($row->customer_email)) return;
+        $receipt = $this->receipt_payload($row);
+        $subject = 'Your Nesta Workspace booking receipt — '.$receipt['reference'];
+        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f"><div style="padding:28px;background:#52593a;color:#fff"><h1 style="margin:0;font-size:24px">Nesta Workspace</h1><p style="margin:8px 0 0">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Dates</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_date'].' – '.$receipt['end_date']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
+        $headers = ['Content-Type: text/html; charset=UTF-8'];
+        $pdf = $this->build_receipt_pdf($receipt);
+        $tmp = wp_tempnam('nesta-booking-receipt.pdf');
+        if ($tmp) {
+            file_put_contents($tmp,$pdf);
+            wp_mail($row->customer_email,$subject,$html,$headers,[$tmp]);
+            @unlink($tmp);
+        } else {
+            wp_mail($row->customer_email,$subject,$html,$headers);
+        }
+    }
+
+    private function build_receipt_pdf($receipt) {
+        $lines = [
+            'NESTA WORKSPACE',
+            'BOOKING PAYMENT RECEIPT',
+            ' ',
+            'Booking reference: '.$receipt['reference'],
+            'Customer: '.$receipt['customer_name'],
+            'Email: '.$receipt['customer_email'],
+            'Space: '.$receipt['package'],
+            'Plan: '.$receipt['plan'],
+            'Start date: '.$receipt['start_date'],
+            'End date: '.$receipt['end_date'],
+            'Payment method: Paystack',
+            'Payment status: PAID',
+            'Amount paid: NGN '.$receipt['amount'],
+            ' ',
+            'Thank you for booking with Nesta Workspace.'
+        ];
+        $stream = "BT\n/F1 20 Tf\n50 790 Td\n";
+        foreach ($lines as $index=>$line) {
+            if ($index===1) $stream .= "/F1 11 Tf\n0 -30 Td\n";
+            elseif ($index>1) $stream .= "0 -25 Td\n";
+            $ascii = function_exists('iconv') ? iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$line) : $line;
+            $ascii = $ascii === false ? $line : $ascii;
+            $ascii = preg_replace('/[^\x20-\x7E]/','',$ascii);
+            $ascii = str_replace(['\\','(',')'],['\\\\','\\(','\\)'],$ascii);
+            $stream .= '('.$ascii.") Tj\n";
+        }
+        $stream .= "ET";
+        $objects = [
+            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n",
+            "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+            "5 0 obj << /Length ".strlen($stream)." >> stream\n".$stream."\nendstream endobj\n"
+        ];
+        $pdf = "%PDF-1.4\n"; $offsets=[0];
+        foreach($objects as $object){$offsets[]=strlen($pdf);$pdf.=$object;}
+        $xref = strlen($pdf);
+        $pdf .= "xref\n0 6\n0000000000 65535 f \n";
+        for($i=1;$i<=5;$i++) $pdf .= sprintf("%010d 00000 n \n",$offsets[$i]);
+        $pdf .= "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF";
+        return $pdf;
+    }
+
+    public function rest_download_receipt($request) {
+        global $wpdb;
+        $reference = sanitize_text_field($request['reference']);
+        $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}nesta_bookings WHERE booking_ref=%s AND payment_status='paid' AND status='confirmed' LIMIT 1",$reference));
+        if (!$booking) return new WP_Error('receipt_unavailable','A receipt is available only after payment has been verified.',['status'=>404]);
+        $payment = $wpdb->get_row($wpdb->prepare("SELECT gateway_transaction_id FROM {$wpdb->prefix}nesta_payments WHERE booking_id=%d AND status='success' ORDER BY id DESC LIMIT 1",$booking->id));
+        $row = (object)[
+            'booking_ref'=>$booking->booking_ref,'customer_name'=>$booking->customer_name,'customer_email'=>$booking->customer_email,
+            'customer_phone'=>$booking->customer_phone,'package_id'=>$booking->package_id,'period'=>$booking->period,'duration'=>$booking->duration,
+            'start_date'=>$booking->start_date,'end_date'=>$booking->end_date,'booking_amount'=>$booking->amount,
+            'gateway_transaction_id'=>$payment ? $payment->gateway_transaction_id : ''
+        ];
+        $pdf = $this->build_receipt_pdf($this->receipt_payload($row));
+        return rest_ensure_response(['filename'=>'nesta-receipt-'.$reference.'.pdf','content'=>base64_encode($pdf)]);
     }
 
     /** Calculate the inclusive end date for a calendar-based booking plan. */
