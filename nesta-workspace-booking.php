@@ -951,7 +951,7 @@ final class Nesta_Workspace_Booking {
         foreach ($images as $image) {
             $stream .= "q\n".$image['w']." 0 0 ".$image['h']." ".$image['x']." ".$image['y']." cm /".$image['name']." Do\nQ\n";
         }
-        if ($qr_image) $stream .= $text(482,48,'F1',7,'SCAN TO VERIFY','0.39 0.42 0.35');
+        if ($qr_image) $stream .= $text(480,48,'F1',7,'SCAN TO VERIFY','0.39 0.42 0.35');
 
         $xobject_resources = '';
         $image_objects = [];
@@ -990,13 +990,17 @@ final class Nesta_Workspace_Booking {
         global $wpdb;
         $reference = sanitize_text_field($request['reference']);
         $booking = $wpdb->get_row($wpdb->prepare(
-            "SELECT booking_ref,package_id,start_date,end_date,amount,currency,status,payment_status FROM {$wpdb->prefix}nesta_bookings WHERE booking_ref=%s LIMIT 1",
+            "SELECT booking_ref,package_id,start_date,end_date,amount,currency,status,payment_status,expires_at FROM {$wpdb->prefix}nesta_bookings WHERE booking_ref=%s LIMIT 1",
             $reference
         ));
         $verified = $booking && $booking->payment_status === 'paid' && $booking->status === 'confirmed';
         $today = wp_date('Y-m-d');
-        $expired = $verified && $booking->end_date < $today;
-        $status = !$verified ? 'NOT VERIFIED' : ($expired ? 'EXPIRED' : 'VALID');
+        $expired = $booking && (
+            $booking->status === 'expired'
+            || ($booking->payment_status !== 'paid' && !empty($booking->expires_at) && $booking->expires_at < current_time('mysql'))
+            || ($verified && $booking->end_date < $today)
+        );
+        $status = $expired ? 'EXPIRED' : (!$verified ? 'NOT VERIFIED' : 'VALID');
         $space = $verified ? get_the_title((int)$booking->package_id) : '';
         $start = $verified ? $booking->start_date : '';
         $end = $verified ? $booking->end_date : '';
@@ -1006,7 +1010,7 @@ final class Nesta_Workspace_Booking {
         $status_message = $status === 'VALID'
             ? 'This booking has a verified payment and is valid for the dates shown below.'
             : ($status === 'EXPIRED'
-                ? 'Payment was verified successfully, but the booking validity period has ended.'
+                ? ($verified ? 'Payment was verified successfully, but the booking validity period has ended.' : 'This reservation or its payment window has expired and is no longer valid.')
                 : 'We could not verify this booking as a confirmed, paid reservation. Please contact Nesta Workspace.');
         nocache_headers();
         status_header(200);
