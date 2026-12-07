@@ -241,20 +241,42 @@ final class Nesta_Workspace_Booking {
 
     private function seed_default_space_categories() {
         $defaults = [
-            'co-working-spaces' => 'Co-working Spaces',
+            'co-working-spaces' => 'Co-work Spaces',
             'event-spaces' => 'Event Spaces',
             'meeting-rooms' => 'Meeting Rooms'
         ];
         foreach ($defaults as $slug => $name) {
-            if (!term_exists($slug, 'nesta_package_type')) wp_insert_term($name, 'nesta_package_type', ['slug'=>$slug]);
+            $term = get_term_by('slug',$slug,'nesta_package_type');
+            if (!$term) {
+                wp_insert_term($name,'nesta_package_type',['slug'=>$slug]);
+            } elseif ($term->name !== $name) {
+                wp_update_term((int)$term->term_id,'nesta_package_type',['name'=>$name]);
+            }
         }
         $packages = get_posts(['post_type'=>'nesta_package','post_status'=>'any','posts_per_page'=>-1,'fields'=>'ids']);
         foreach ($packages as $id) {
-            if (wp_get_object_terms($id, 'nesta_package_type', ['fields'=>'ids'])) continue;
             $title = strtolower(get_the_title($id));
-            $slug = (strpos($title, 'event') !== false) ? 'event-spaces' : ((strpos($title, 'meeting') !== false) ? 'meeting-rooms' : 'co-working-spaces');
-            $term = get_term_by('slug', $slug, 'nesta_package_type');
-            if ($term) wp_set_object_terms($id, [(int)$term->term_id], 'nesta_package_type', false);
+            if (!wp_get_object_terms($id,'nesta_package_type',['fields'=>'ids'])) {
+                $slug = (strpos($title,'event') !== false) ? 'event-spaces' : ((strpos($title,'meeting') !== false) ? 'meeting-rooms' : 'co-working-spaces');
+                $term = get_term_by('slug',$slug,'nesta_package_type');
+                if ($term) wp_set_object_terms($id,[(int)$term->term_id],'nesta_package_type',false);
+            }
+            $audience = [];
+            $capacity = 0;
+            if (strpos($title,'hot desk') !== false) {
+                $audience = ['Freelancers','Digital Nomads','One-time Users']; $capacity = 40;
+            } elseif (strpos($title,'dedicated desk') !== false) {
+                $audience = ['Remote Professionals','Regular Creators','Long-term Solo Builders']; $capacity = 20;
+            } elseif (strpos($title,'private office') !== false && strpos($title,'4-person') !== false) {
+                $audience = ['Small Teams','Startups','Short-term HQs']; $capacity = 4;
+            } elseif (strpos($title,'private office') !== false && strpos($title,'1-person') !== false) {
+                $audience = ['Remote Professionals','Long-term Solo Builders','Regular Creators']; $capacity = 4;
+            }
+            if ($audience && !metadata_exists('post',$id,'_nesta_audience')) update_post_meta($id,'_nesta_audience',$audience);
+            if ($capacity && !metadata_exists('post',$id,'_nesta_capacity')) update_post_meta($id,'_nesta_capacity',$capacity);
+            if ($capacity && !metadata_exists('post',$id,'_nesta_available_spaces')) update_post_meta($id,'_nesta_available_spaces',$capacity);
+            if ($capacity && !metadata_exists('post',$id,'_nesta_operating_hours')) update_post_meta($id,'_nesta_operating_hours','8:00 AM – 6:00 PM');
+            if ($capacity && !metadata_exists('post',$id,'_nesta_closed_days')) update_post_meta($id,'_nesta_closed_days',[0]);
         }
     }
 
@@ -393,7 +415,9 @@ final class Nesta_Workspace_Booking {
         $closed_days = array_map('intval',(array)get_post_meta($package_id,'_nesta_closed_days',true));
         $terms = $this->settings()['terms_url'];
         $settings = $this->settings();
-        $paystack_ready = !empty($settings['paystack_enabled']) && !empty($settings['paystack_public']) && !empty($settings['paystack_secret']);
+        $test_keys_match = strpos((string)$settings['paystack_public'],'pk_test_')===0 && strpos((string)$settings['paystack_secret'],'sk_test_')===0;
+        $live_keys_match = strpos((string)$settings['paystack_public'],'pk_live_')===0 && strpos((string)$settings['paystack_secret'],'sk_live_')===0;
+        $paystack_ready = !empty($settings['paystack_enabled']) && ((!empty($settings['paystack_test']) && $test_keys_match) || (empty($settings['paystack_test']) && $live_keys_match));
         $closed_labels = [0=>'Sundays',1=>'Mondays',2=>'Tuesdays',3=>'Wednesdays',4=>'Thursdays',5=>'Fridays',6=>'Saturdays'];
         ob_start(); ?>
         <div class="nesta-package-page-shell">
@@ -594,8 +618,11 @@ final class Nesta_Workspace_Booking {
         $gateway = sanitize_key($data['payment_gateway'] ?? '');
         if ($gateway === 'paystack') {
             $settings = $this->settings();
-            if (empty($settings['paystack_enabled']) || empty($settings['paystack_public']) || empty($settings['paystack_secret'])) {
-                return new WP_Error('gateway_not_configured','Paystack is not fully configured. No payment has been taken. Please contact Nesta.',['status'=>503]);
+            $test_keys_match = strpos((string)$settings['paystack_public'],'pk_test_')===0 && strpos((string)$settings['paystack_secret'],'sk_test_')===0;
+            $live_keys_match = strpos((string)$settings['paystack_public'],'pk_live_')===0 && strpos((string)$settings['paystack_secret'],'sk_live_')===0;
+            $mode_matches = !empty($settings['paystack_test']) ? $test_keys_match : $live_keys_match;
+            if (empty($settings['paystack_enabled']) || empty($settings['paystack_public']) || empty($settings['paystack_secret']) || !$mode_matches) {
+                return new WP_Error('gateway_not_configured','Paystack is not fully configured or the API key type does not match the selected test/live mode. No payment has been taken.',['status'=>503]);
             }
             $initialise = wp_remote_post('https://api.paystack.co/transaction/initialize', [
                 'timeout'=>30,
