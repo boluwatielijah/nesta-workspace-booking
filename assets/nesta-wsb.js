@@ -215,8 +215,36 @@
       } finally { couponButton.disabled = false; couponButton.textContent = 'Apply'; }
     });
 
+    const showPaymentProcessing = (messageText) => {
+      if (!receiptModal) {
+        if (message) message.textContent = messageText || 'Payment received. Confirming your booking…';
+        return;
+      }
+      const progress = receiptModal.querySelector('.nesta-payment-processing');
+      if (progress) {
+        const status = progress.querySelector('.nesta-processing-message');
+        if (status && messageText) status.textContent = messageText;
+        progress.hidden = false;
+      }
+      if (receiptPanel) receiptPanel.hidden = true;
+      receiptModal.hidden = false;
+      receiptModal.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('nesta-receipt-open');
+      const close = receiptModal.querySelector('.nesta-receipt-close');
+      if (close) close.hidden = true;
+    };
+
+    const hidePaymentProcessing = () => {
+      if (!receiptModal) return;
+      const progress = receiptModal.querySelector('.nesta-payment-processing');
+      if (progress) progress.hidden = true;
+      const close = receiptModal.querySelector('.nesta-receipt-close');
+      if (close) close.hidden = false;
+    };
+
     const renderReceipt = receipt => {
       if (!receiptPanel || !receipt) return;
+      hidePaymentProcessing();
       const detailBox = receiptPanel.querySelector('.nesta-receipt-details');
       if (detailBox) {
         detailBox.innerHTML = '';
@@ -309,7 +337,7 @@
     };
 
     const pollPayment = async (reference, attempt) => {
-      if (attempt === 0) { if (paymentPolling) return; paymentPolling = true; }
+      if (attempt === 0) { if (paymentPolling) return; paymentPolling = true; showPaymentProcessing('Your payment was received. We are confirming it securely with Paystack. Please do not close this window or make another payment.'); }
       if (attempt >= 24) {
         paymentPolling = false;
         reopenCheckoutForRetry('Payment is still being confirmed. You can check the same transaction again. Please do not create another booking if your bank has already debited you.');
@@ -323,7 +351,8 @@
         reopenCheckoutForRetry(error.message);
         return;
       }
-      window.setTimeout(() => pollPayment(reference, attempt + 1), 3500);
+      if (attempt === 2 || attempt === 6) showPaymentProcessing('We're still waiting for Paystack to confirm the transaction. Your payment is not being charged again.');
+      window.setTimeout(() => pollPayment(reference, attempt + 1), 1500);
     };
 
     form.addEventListener('submit', async event => {
@@ -331,6 +360,7 @@
       if (pendingPaymentReference) {
         submit.disabled = true;
         submit.textContent = 'Checking payment…';
+        showPaymentProcessing('We're checking your payment securely with Paystack. Please wait here; you won't be charged again.');
         try {
           const complete = await verifyPayment(pendingPaymentReference);
           if (complete) return;
@@ -338,12 +368,11 @@
             setCheckoutOpen(false);
             const popup = new PaystackPop();
             popup.resumeTransaction(pendingAccessCode, {
-              onSuccess: () => pollPayment(pendingPaymentReference, 0),
+              onSuccess: () => { showPaymentProcessing(); pollPayment(pendingPaymentReference, 0); },
               onCancel: () => reopenCheckoutForRetry('Payment was not completed. Your reservation is saved, and you can safely try again.'),
               onError: error => reopenCheckoutForRetry(error && error.message ? error.message : 'Paystack could not open checkout. Please try again.')
             });
-            pollPayment(pendingPaymentReference, 0);
-          }
+              }
         } catch (error) {
           if (message) message.textContent = error.message;
         } finally {
@@ -410,11 +439,10 @@
         setCheckoutOpen(false);
         const popup = new PaystackPop();
         popup.resumeTransaction(result.payment.access_code, {
-          onSuccess: () => pollPayment(result.payment.reference, 0),
+          onSuccess: () => { showPaymentProcessing(); pollPayment(result.payment.reference, 0); },
           onCancel: () => reopenCheckoutForRetry('Payment was not completed. Your reservation is saved, and you can safely try again.'),
           onError: error => reopenCheckoutForRetry(error && error.message ? error.message : 'Paystack could not open checkout. Please try again.')
         });
-        pollPayment(result.payment.reference, 0);
       } catch (error) {
         if (checkoutModal) checkoutModal.classList.remove('is-processing');
         if (message) message.textContent = error.message;
