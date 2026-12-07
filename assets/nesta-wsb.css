@@ -293,3 +293,17 @@ body.single-nesta_package .breadcrumb{display:none!important}
 .nesta-category-tab .nesta-category-chevron svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nesta-sidebar-help>a{font-size:1rem;min-height:44px}
 .nesta-sidebar-help>a .nesta-button-icon{width:17px;height:17px}
+
+
+/* 0.4.6 — consistent 14px body typography and staged checkout */
+.nesta-package-page-shell,.nesta-spaces-archive{font-size:14px}
+.nesta-package-page-shell p,.nesta-spaces-archive p,
+.nesta-package-page-shell li,.nesta-spaces-archive li,
+.nesta-package-page-shell label,.nesta-spaces-archive label,
+.nesta-package-page-shell input,.nesta-package-page-shell select,
+.nesta-spaces-archive input,.nesta-spaces-archive select{font-size:14px}
+.nesta-package-page-shell .nesta-detail-copy{font-size:14px;line-height:1.85}
+.nesta-spaces-archive .nesta-package-description{font-size:14px;line-height:1.75}
+.nesta-package-page-shell .nesta-customer-checkout-fields[hidden]{display:none!important}
+.nesta-package-page-shell .nesta-customer-checkout-fields{display:grid;gap:16px;margin-top:20px;padding-top:20px;border-top:1px solid #e7e9e2}
+.nesta-package-page-shell .nesta-booking-submit{font-size:14px}
