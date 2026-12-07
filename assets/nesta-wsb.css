@@ -230,3 +230,7 @@ body.single-nesta_package .page-title-wrapper,
 body.single-nesta_package .page-title-container,
 body.single-nesta_package .breadcrumbs,
 body.single-nesta_package .breadcrumb{display:none!important}
+
+.nesta-plan-description{font-size:.84rem;line-height:1.55;color:#707667;font-weight:400;margin:0 0 10px;min-height:52px}
+.nesta-plan-option strong{margin-top:4px}
+@media(max-width:767px){.nesta-plan-description{min-height:0}}
