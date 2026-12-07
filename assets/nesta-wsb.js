@@ -208,16 +208,18 @@
         downloadButton.disabled = true;
         downloadButton.textContent = 'Preparing PDF…';
         try {
-          const response = await fetch(NestaWSB.restUrl + 'receipts/' + encodeURIComponent(reference));
-          const result = await response.json();
-          if (!response.ok || !result.content) throw new Error(result.message || 'Could not prepare the receipt.');
-          const binary = atob(result.content);
-          const bytes = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-          const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          const response = await fetch(NestaWSB.restUrl + 'receipts/' + encodeURIComponent(reference), { headers: { 'Accept': 'application/pdf' }, cache: 'no-store' });
+          if (!response.ok) {
+            let detail = 'Could not prepare the receipt.';
+            try { const error = await response.json(); detail = error.message || detail; } catch (ignore) {}
+            throw new Error(detail);
+          }
+          const pdfBlob = await response.blob();
+          if (!pdfBlob.size || pdfBlob.type !== 'application/pdf') throw new Error('The receipt service did not return a valid PDF. Please try again.');
+          const url = URL.createObjectURL(pdfBlob);
           const anchor = document.createElement('a');
           anchor.href = url;
-          anchor.download = result.filename || 'nesta-booking-receipt.pdf';
+          anchor.download = 'nesta-receipt-' + reference + '.pdf';
           document.body.appendChild(anchor);
           anchor.click();
           anchor.remove();
@@ -301,6 +303,22 @@
             submit.textContent = 'Check payment status';
           }
         }
+        return;
+      }
+      const checkoutFields = form.querySelector('.nesta-customer-checkout-fields');
+      if (checkoutFields && checkoutFields.hidden) {
+        if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
+        if (!start || !start.value || !end || !end.value) { if (message) message.textContent = 'Please select your booking dates.'; return; }
+        if (end.value < start.value) { if (message) message.textContent = 'End date must be on or after the start date.'; return; }
+        defaultEndDate();
+        const available = await checkDateAvailability();
+        if (!available) { if (message) message.textContent = 'Please select an available start date.'; return; }
+        checkoutFields.hidden = false;
+        checkoutFields.querySelectorAll('[data-checkout-required]').forEach(field => { field.required = true; });
+        submit.textContent = 'Pay securely';
+        if (message) message.textContent = 'Enter your contact details and choose your payment method to continue.';
+        const firstField = checkoutFields.querySelector('input,select');
+        if (firstField) firstField.focus();
         return;
       }
       if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
