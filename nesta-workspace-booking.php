@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.4.2
+ * Version: 0.4.3
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.4.2';
+    const VERSION = '0.4.3';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -262,17 +262,23 @@ final class Nesta_Workspace_Booking {
                 $term = get_term_by('slug',$slug,'nesta_package_type');
                 if ($term) wp_set_object_terms($id,[(int)$term->term_id],'nesta_package_type',false);
             }
-            $audience = [];
-            $capacity = 0;
+            $audience = []; $capacity = 0; $default_excerpt = ''; $default_content = '';
             if (strpos($title,'hot desk') !== false) {
                 $audience = ['Freelancers','Digital Nomads','One-time Users']; $capacity = 40;
+                $default_excerpt = 'Ideal for freelancers and single-use.';
+                $default_content = "Ideas don’t always wait for the perfect moment—sometimes, you need a place to plug in and flow.\n\nHot Desks at The Assembly are designed for the agile builder: drop in, dial in, and get things done in a space that breathes clarity and focus. Here, hard work meets hospitality.";
             } elseif (strpos($title,'dedicated desk') !== false) {
                 $audience = ['Remote Professionals','Regular Creators','Long-term Solo Builders']; $capacity = 20;
+                $default_excerpt = 'For those who build better with a daily anchor.';
             } elseif (strpos($title,'private office') !== false && strpos($title,'4-person') !== false) {
                 $audience = ['Small Teams','Startups','Short-term HQs']; $capacity = 4;
+                $default_excerpt = 'Think Bigger. Work Quieter. Lead Stronger.';
             } elseif (strpos($title,'private office') !== false && strpos($title,'1-person') !== false) {
                 $audience = ['Remote Professionals','Long-term Solo Builders','Regular Creators']; $capacity = 4;
+                $default_excerpt = 'Think Bigger. Work Quieter. Lead Stronger.';
             }
+            if ($default_excerpt && !has_excerpt($id)) wp_update_post(['ID'=>$id,'post_excerpt'=>$default_excerpt]);
+            if ($default_content && !trim((string)get_post_field('post_content',$id))) wp_update_post(['ID'=>$id,'post_content'=>$default_content]);
             if ($audience && !get_post_meta($id,'_nesta_audience',true)) update_post_meta($id,'_nesta_audience',$audience);
             if (strpos($title,'hot desk') !== false) {
                 $saved_prices = get_post_meta($id,'_nesta_prices',true);
@@ -429,6 +435,7 @@ final class Nesta_Workspace_Booking {
         $paystack_ready = !empty($settings['paystack_enabled']) && ((!empty($settings['paystack_test']) && $test_keys_match) || (empty($settings['paystack_test']) && $live_keys_match));
         $closed_labels = [0=>'Sundays',1=>'Mondays',2=>'Tuesdays',3=>'Wednesdays',4=>'Thursdays',5=>'Fridays',6=>'Saturdays'];
         $plan_titles = ['hour'=>'Hourly Plan','day'=>'Daily Plan','week'=>'Weekly Plan','month'=>'Monthly Plan'];
+        $plan_descriptions = ['hour'=>'Need a space for a few hours? Book time that works for you.','day'=>'Just passing through? Book a desk for the day—no strings attached.','week'=>'Here for a focused stretch? Settle in for the week. Find your flow.','month'=>'Looking to build for the long-term? Claim your space for the long haul.'];
         ob_start(); ?>
         <div class="nesta-package-page-shell">
           <header class="nesta-package-page-hero">
@@ -455,6 +462,7 @@ final class Nesta_Workspace_Booking {
                   <?php foreach ($prices as $period=>$price): ?>
                     <button type="button" class="nesta-plan-option" data-period="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>">
                       <span><?php echo esc_html($plan_titles[$period] ?? ucfirst($period).' Plan'); ?></span>
+                      <p class="nesta-plan-description"><?php echo esc_html($plan_descriptions[$period] ?? 'Choose the booking duration that suits your plans.'); ?></p>
                       <strong>₦<?php echo esc_html(number_format_i18n((float)$price)); ?></strong>
                       <small><?php echo esc_html($this->period_label($period)); ?></small>
                       <span class="nesta-select-plan">Select plan <span aria-hidden="true">→</span></span>
