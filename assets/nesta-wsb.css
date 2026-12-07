@@ -680,3 +680,24 @@ body.nesta-receipt-open{overflow:hidden}
 @media(max-width:767px){
  .nesta-package-page-shell .nesta-package-detail{display:flex;flex-direction:column;gap:18px}
 }
+
+
+/* 0.5.9 — gallery belongs to the left-hand details column, alongside the booking sidebar */
+.nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery{
+  width:100%;max-width:none;margin:0 0 30px; padding:0;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:10px
+}
+.nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery .nesta-space-gallery-main{
+  width:100%;height:clamp(260px,30vw,430px);border-radius:18px
+}
+.nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery .nesta-space-gallery-thumbs{
+  grid-template-columns:repeat(2,minmax(0,1fr));gap:10px
+}
+.nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery .nesta-space-gallery-thumbs img{
+  height:clamp(85px,10vw,130px)
+}
+@media(max-width:767px){
+ .nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery{margin-bottom:22px}
+ .nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery .nesta-space-gallery-main{height:clamp(230px,65vw,340px);border-radius:14px}
+ .nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery .nesta-space-gallery-thumbs img{height:90px}
+}
