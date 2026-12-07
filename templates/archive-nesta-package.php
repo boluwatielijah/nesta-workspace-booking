@@ -1,7 +1,7 @@
 <?php
 if (!defined('ABSPATH')) exit;
-get_header();
 wp_enqueue_style('nesta-wsb');
+get_header();
 $terms = get_terms(['taxonomy'=>'nesta_package_type','hide_empty'=>false,'orderby'=>'name','order'=>'ASC']);
 $preferred = ['co-working-spaces','event-spaces','meeting-rooms'];
 if (!is_wp_error($terms) && $terms) {
