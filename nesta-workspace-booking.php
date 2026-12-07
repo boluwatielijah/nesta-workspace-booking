@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.4.5
+ * Version: 0.4.6
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.4.5';
+    const VERSION = '0.4.6';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -482,7 +482,7 @@ final class Nesta_Workspace_Booking {
             <div class="nesta-booking-modal-backdrop" data-nesta-close></div>
             <section class="nesta-booking-modal-panel" role="dialog" aria-modal="true" aria-labelledby="nesta-booking-modal-title">
               <button type="button" class="nesta-modal-close" aria-label="Close booking" data-nesta-close>×</button>
-              <div class="nesta-booking-sidebar-head"><span class="nesta-eyebrow">RESERVE YOUR SPACE</span><h2 id="nesta-booking-modal-title">Complete your booking</h2><p>Choose your plan and dates, then review your booking securely.</p></div>
+              <div class="nesta-booking-sidebar-head"><span class="nesta-eyebrow">RESERVE YOUR SPACE</span><h2 id="nesta-booking-modal-title">Complete your booking</h2><p>Choose your plan and dates first. Your contact details and secure payment step will follow.</p></div>
               <form class="nesta-booking-form nesta-detail-booking-form" data-package="<?php echo esc_attr($package_id); ?>">
                 <div class="nesta-field"><label for="nesta_plan">Select plan</label><select id="nesta_plan" name="period" required><option value="">Please select a plan</option><?php foreach ($prices as $period=>$price): ?><option value="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>"><?php echo esc_html($plan_titles[$period] ?? ucfirst($period).' Plan'); ?> — ₦<?php echo esc_html(number_format_i18n((float)$price)); ?></option><?php endforeach; ?></select></div>
                 <div class="nesta-field"><label for="nesta_start_date">Select date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small>Pick your moment. Choose the date that fits your rhythm.</small><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
@@ -491,15 +491,16 @@ final class Nesta_Workspace_Booking {
                 <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
                 <div class="nesta-coupon"><label for="nesta_coupon_code">Got a coupon?</label><div class="nesta-coupon-row"><input id="nesta_coupon_code" type="text" name="coupon_code" placeholder="Enter coupon code"><button type="button" class="nesta-coupon-apply">Apply</button></div><small class="nesta-coupon-message" aria-live="polite"></small></div>
                 <div class="nesta-summary"><h3>Booking Summary</h3><dl><div><dt>Space</dt><dd><?php echo esc_html(get_the_title($package_id)); ?></dd></div><div><dt>Plan</dt><dd data-summary-plan>Please select a plan</dd></div><div><dt>Start Date</dt><dd data-summary-start>--</dd></div><div><dt>End Date</dt><dd data-summary-end>--</dd></div><div class="nesta-discount-row" hidden><dt>Discount</dt><dd data-summary-discount>₦0</dd></div><div class="nesta-summary-total"><dt>Total</dt><dd data-summary-total>₦0</dd></div></dl></div>
-                <div class="nesta-field"><label for="nesta_customer_name">Full name</label><input id="nesta_customer_name" name="customer_name" autocomplete="name" required></div>
-                <div class="nesta-field"><label for="nesta_customer_email">Email address</label><input id="nesta_customer_email" type="email" name="customer_email" autocomplete="email" required></div>
-                <div class="nesta-field"><label for="nesta_customer_phone">Phone number</label><input id="nesta_customer_phone" type="tel" name="customer_phone" autocomplete="tel" required></div>
+                <div class="nesta-customer-checkout-fields" hidden><div class="nesta-field"><label for="nesta_customer_name">Full name</label><input id="nesta_customer_name" name="customer_name" autocomplete="name" data-checkout-required></div>
+                <div class="nesta-field"><label for="nesta_customer_email">Email address</label><input id="nesta_customer_email" type="email" name="customer_email" autocomplete="email" data-checkout-required></div>
+                <div class="nesta-field"><label for="nesta_customer_phone">Phone number</label><input id="nesta_customer_phone" type="tel" name="customer_phone" autocomplete="tel" data-checkout-required></div>
                 <div class="nesta-field nesta-payment-field"><label for="nesta_payment_gateway">Payment method</label>
-                  <?php if ($paystack_ready): ?><select id="nesta_payment_gateway" name="payment_gateway" required><option value="paystack">Paystack <?php echo !empty($settings['paystack_test']) ? '(Test mode)' : ''; ?></option></select><?php else: ?><p class="nesta-payment-unavailable">Online payment is not configured yet. Please contact Nesta to complete your reservation.</p><?php endif; ?>
+                  <?php if ($paystack_ready): ?><select id="nesta_payment_gateway" name="payment_gateway" data-checkout-required><option value="paystack">Paystack <?php echo !empty($settings['paystack_test']) ? '(Test mode)' : ''; ?></option></select><?php else: ?><p class="nesta-payment-unavailable">Online payment is not configured yet. Please contact Nesta to complete your reservation.</p><?php endif; ?>
                 </div>
-                <label class="nesta-terms"><input type="checkbox" name="accept_terms" value="1" required> <span>I agree to the <?php if ($terms): ?><a href="<?php echo esc_url($terms); ?>" target="_blank" rel="noopener">Terms and Conditions</a><?php else: ?>Terms and Conditions<?php endif; ?>.</span></label>
-                <button class="nesta-button nesta-booking-submit" type="submit"><?php echo $paystack_ready ? 'Complete Booking' : 'Submit booking request'; ?></button>
-                <div class="nesta-booking-message" role="status" aria-live="polite"></div>
+                <label class="nesta-terms"><input type="checkbox" name="accept_terms" value="1" data-checkout-required> <span>I agree to the <?php if ($terms): ?><a href="<?php echo esc_url($terms); ?>" target="_blank" rel="noopener">Terms and Conditions</a><?php else: ?>Terms and Conditions<?php endif; ?>.</span></label>
+                </div>
+<button class="nesta-button nesta-booking-submit" type="submit">Complete Booking</button>
+<div class="nesta-booking-message" role="status" aria-live="polite"></div>
                 <p class="nesta-secure-note">Your reservation is confirmed only after payment has been verified.</p>
               </form>
               <div class="nesta-receipt" hidden>
@@ -955,7 +956,12 @@ final class Nesta_Workspace_Booking {
             'gateway_transaction_id'=>$payment ? $payment->gateway_transaction_id : ''
         ];
         $pdf = $this->build_receipt_pdf($this->receipt_payload($row));
-        return rest_ensure_response(['filename'=>'nesta-receipt-'.$reference.'.pdf','content'=>base64_encode($pdf)]);
+        $response = new WP_REST_Response($pdf,200);
+        $response->header('Content-Type','application/pdf');
+        $response->header('Content-Disposition','attachment; filename="nesta-receipt-'.$reference.'.pdf"');
+        $response->header('Content-Length',(string)strlen($pdf));
+        $response->header('Cache-Control','private, no-store, max-age=0');
+        return $response;
     }
 
     /** Calculate the inclusive end date for a calendar-based booking plan. */
