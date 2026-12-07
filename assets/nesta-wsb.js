@@ -87,7 +87,9 @@
           endTime.value = '';
         }
       }
-      let units = (start && start.value && end && end.value) ? selectedDuration : 0;
+      // Show the selected plan's price immediately, even before a date is chosen.
+      // Date/time selection controls booking validity, not whether the customer can see the price.
+      let units = period ? selectedDuration : 0;
       if (isHour) units = (startTime && endTime && startTime.value && endTime.value) ? selectedDuration : 0;
       const subtotal = unitPrice * Math.max(0, units);
       discount = Math.min(discount, subtotal);
@@ -141,6 +143,7 @@
     };
 
     if (plan) plan.addEventListener('change', () => { clearCoupon(); defaultEndDate(); });
+    calculate();
     if (start) start.addEventListener('change', () => { clearCoupon(); defaultEndDate(); checkDateAvailability(); });
     if (durationInput) durationInput.addEventListener('input', () => { clearCoupon(); defaultEndDate(); });
     if (end) end.addEventListener('change', () => { clearCoupon(); calculate(); });
