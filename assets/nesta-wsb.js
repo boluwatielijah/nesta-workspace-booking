@@ -331,9 +331,9 @@
           submit.textContent = 'Submit booking request';
           return;
         }
-        if (!window.PaystackPop) throw new Error('Secure checkout could not load. Please refresh the page and try again.');
         pendingPaymentReference = result.payment.reference;
         pendingAccessCode = result.payment.access_code;
+        if (!window.PaystackPop) throw new Error('Secure checkout could not load. Your booking reference is saved; please refresh the page and use Check payment status.');
         if (message) message.textContent = 'Your booking is ready. Complete payment in the secure Paystack window.';
         const popup = new PaystackPop();
         popup.resumeTransaction(result.payment.access_code, {
@@ -353,7 +353,7 @@
       } catch (error) {
         if (message) message.textContent = error.message;
         submit.disabled = false;
-        submit.textContent = 'Complete Booking';
+        submit.textContent = pendingPaymentReference ? 'Check payment status' : 'Complete Booking';
       }
     });
     calculate();
@@ -369,7 +369,7 @@
         if (selectedPeriod && plan) {
           plan.value = selectedPeriod;
           plan.dispatchEvent(new Event('change', { bubbles: true }));
-          form.querySelectorAll('.nesta-plan-option').forEach(item => item.classList.toggle('is-selected', item.dataset.period === selectedPeriod));
+          document.querySelectorAll('.nesta-plan-option').forEach(item => item.classList.toggle('is-selected', item.dataset.period === selectedPeriod));
         }
         modal.classList.add('is-open');
         modal.setAttribute('aria-hidden', 'false');
