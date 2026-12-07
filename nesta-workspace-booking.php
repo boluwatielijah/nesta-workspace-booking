@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.4.9
+ * Version: 0.5.0
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.4.9';
+    const VERSION = '0.5.0';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -829,13 +829,22 @@ final class Nesta_Workspace_Booking {
         $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f"><div style="padding:28px;background:#52593a;color:#fff"><h1 style="margin:0;font-size:24px">Nesta Workspace</h1><p style="margin:8px 0 0">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Dates</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_date'].' – '.$receipt['end_date']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
         $headers = ['Content-Type: text/html; charset=UTF-8'];
         $pdf = $this->build_receipt_pdf($receipt);
-        $tmp = wp_tempnam('nesta-booking-receipt.pdf');
+        // Front-end payment verification may not have loaded WordPress' admin file helpers.
+        // Use PHP's built-in temporary-file API so a missing wp_tempnam() cannot crash
+        // an otherwise successful payment verification request.
+        $tmp = function_exists('get_temp_dir')
+            ? tempnam(get_temp_dir(), 'nesta-receipt-')
+            : tempnam(sys_get_temp_dir(), 'nesta-receipt-');
         if ($tmp) {
-            file_put_contents($tmp,$pdf);
-            wp_mail($row->customer_email,$subject,$html,$headers,[$tmp]);
+            $written = file_put_contents($tmp, $pdf, LOCK_EX);
+            if ($written !== false && $written === strlen($pdf)) {
+                wp_mail($row->customer_email, $subject, $html, $headers, [$tmp]);
+            } else {
+                wp_mail($row->customer_email, $subject, $html, $headers);
+            }
             @unlink($tmp);
         } else {
-            wp_mail($row->customer_email,$subject,$html,$headers);
+            wp_mail($row->customer_email, $subject, $html, $headers);
         }
     }
 
