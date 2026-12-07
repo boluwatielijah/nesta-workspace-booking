@@ -40,6 +40,8 @@
     const availabilityMessage = form.querySelector('.nesta-availability-message');
     let selectedDateAvailable = null;
     const submit = form.querySelector('button[type="submit"]');
+    const modal = form.closest('.nesta-booking-modal');
+    const receiptPanel = modal ? modal.querySelector('.nesta-receipt') : null;
     let unitPrice = 0;
     let discount = 0;
     let appliedCoupon = '';
@@ -155,6 +157,111 @@
       } finally { couponButton.disabled = false; couponButton.textContent = 'Apply'; }
     });
 
+    const renderReceipt = receipt => {
+      if (!receiptPanel || !receipt) return;
+      const detailBox = receiptPanel.querySelector('.nesta-receipt-details');
+      if (detailBox) {
+        detailBox.innerHTML = '';
+        const list = document.createElement('dl');
+        const items = [
+          ['Reference', receipt.reference],
+          ['Customer', receipt.customer_name],
+          ['Email', receipt.customer_email],
+          ['Space', receipt.package],
+          ['Plan', receipt.plan],
+          ['Start date', formatDate(receipt.start_date)],
+          ['End date', formatDate(receipt.end_date)],
+          ['Payment method', receipt.gateway],
+          ['Amount paid', '₦' + receipt.amount]
+        ];
+        items.forEach(([label, value]) => {
+          const row = document.createElement('div');
+          const term = document.createElement('dt');
+          const description = document.createElement('dd');
+          term.textContent = label;
+          description.textContent = value || '—';
+          row.append(term, description);
+          list.appendChild(row);
+        });
+        detailBox.appendChild(list);
+      }
+      const download = receiptPanel.querySelector('.nesta-download-receipt');
+      if (download) download.dataset.reference = receipt.reference;
+      form.hidden = true;
+      receiptPanel.hidden = false;
+      if (message) message.textContent = '';
+      if (modal) {
+        const panel = modal.querySelector('.nesta-booking-modal-panel');
+        if (panel) panel.scrollTop = 0;
+      }
+    };
+
+    const downloadButton = receiptPanel && receiptPanel.querySelector('.nesta-download-receipt');
+    if (downloadButton && downloadButton.dataset.bound !== '1') {
+      downloadButton.dataset.bound = '1';
+      downloadButton.addEventListener('click', async () => {
+        const reference = downloadButton.dataset.reference;
+        if (!reference) return;
+        downloadButton.disabled = true;
+        downloadButton.textContent = 'Preparing PDF…';
+        try {
+          const response = await fetch(NestaWSB.restUrl + 'receipts/' + encodeURIComponent(reference));
+          const result = await response.json();
+          if (!response.ok || !result.content) throw new Error(result.message || 'Could not prepare the receipt.');
+          const binary = atob(result.content);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+          const anchor = document.createElement('a');
+          anchor.href = url;
+          anchor.download = result.filename || 'nesta-booking-receipt.pdf';
+          document.body.appendChild(anchor);
+          anchor.click();
+          anchor.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        } catch (error) {
+          if (message) message.textContent = error.message;
+        } finally {
+          downloadButton.disabled = false;
+          downloadButton.textContent = 'Download receipt (PDF)';
+        }
+      });
+    }
+
+    const verifyPayment = async reference => {
+      const response = await fetch(NestaWSB.restUrl + 'payments/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reference })
+      });
+      const result = await response.json();
+      if (response.ok && result.success && result.receipt) {
+        renderReceipt(result.receipt);
+        return true;
+      }
+      if (result.code === 'payment_pending') return false;
+      throw new Error(result.message || 'Payment verification could not be completed.');
+    };
+
+    const pollPayment = async (reference, attempt) => {
+      if (attempt >= 24) {
+        if (message) message.textContent = 'Payment is still being confirmed. Please wait briefly and try Continue to payment again; do not make another payment if your bank has already debited you.';
+        submit.disabled = false;
+        submit.textContent = 'Check payment status';
+        return;
+      }
+      try {
+        const complete = await verifyPayment(reference);
+        if (complete) return;
+      } catch (error) {
+        if (message) message.textContent = error.message;
+        submit.disabled = false;
+        submit.textContent = 'Check payment status';
+        return;
+      }
+      window.setTimeout(() => pollPayment(reference, attempt + 1), 3500);
+    };
+
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
@@ -168,16 +275,45 @@
       payload.package_id = Number(form.dataset.package);
       if (appliedCoupon) payload.coupon_code = appliedCoupon;
       else delete payload.coupon_code;
-      submit.disabled = true; submit.textContent = 'Please wait…';
+      submit.disabled = true;
+      submit.textContent = 'Preparing secure checkout…';
       if (message) message.textContent = 'Checking availability and preparing your reservation…';
       try {
-        const response = await fetch(NestaWSB.restUrl + 'bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const response = await fetch(NestaWSB.restUrl + 'bookings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
         const result = await response.json();
         if (!response.ok) throw new Error(result.message || 'Unable to create booking.');
-        if (message) message.textContent = result.message + ' Booking reference: ' + result.booking_ref + '. Amount due: ₦' + money(result.total) + '. This is not a payment confirmation.';
+        if (!result.payment || !result.payment.access_code) {
+          if (message) message.textContent = result.message + ' Reference: ' + result.booking_ref + '. Amount due: ₦' + money(result.total) + '.';
+          submit.disabled = false;
+          submit.textContent = 'Submit booking request';
+          return;
+        }
+        if (!window.PaystackPop) throw new Error('Secure checkout could not load. Please refresh the page and try again.');
+        if (message) message.textContent = 'Your booking is ready. Complete payment in the secure Paystack window.';
+        const popup = new PaystackPop();
+        popup.resumeTransaction(result.payment.access_code, {
+          onSuccess: () => pollPayment(result.payment.reference, 0),
+          onCancel: () => {
+            if (message) message.textContent = 'Checkout was closed. Your booking is still awaiting payment; you can continue when ready.';
+            submit.disabled = false;
+            submit.textContent = 'Continue to payment';
+          },
+          onError: error => {
+            if (message) message.textContent = error && error.message ? error.message : 'Paystack could not open checkout.';
+            submit.disabled = false;
+            submit.textContent = 'Continue to payment';
+          }
+        });
+        pollPayment(result.payment.reference, 0);
       } catch (error) {
         if (message) message.textContent = error.message;
-      } finally { submit.disabled = false; submit.textContent = 'Continue to payment'; }
+        submit.disabled = false;
+        submit.textContent = 'Continue to payment';
+      }
     });
     calculate();
   }
@@ -186,14 +322,39 @@
     document.querySelectorAll('.nesta-booking-modal').forEach(modal => {
       if (modal.dataset.nestaModalReady === '1') return;
       modal.dataset.nestaModalReady = '1';
-      const open = () => { modal.classList.add('is-open'); modal.setAttribute('aria-hidden', 'false'); document.body.classList.add('nesta-modal-open'); const first = modal.querySelector('select,input,button'); if (first) window.setTimeout(() => first.focus(), 50); };
-      const close = () => { modal.classList.remove('is-open'); modal.setAttribute('aria-hidden', 'true'); document.body.classList.remove('nesta-modal-open'); };
-      const trigger = document.querySelector('.nesta-open-booking');
-      if (trigger) trigger.addEventListener('click', open);
-      document.querySelectorAll('[data-nesta-close]').forEach(node => node.addEventListener('click', close));
-      document.addEventListener('keydown', event => { if (event.key === 'Escape' && modal.classList.contains('is-open')) close(); });
-      const heroTrigger = document.querySelector('.nesta-hero-book-trigger');
-      if (heroTrigger) heroTrigger.addEventListener('click', event => { event.preventDefault(); open(); });
+      const form = modal.querySelector('.nesta-detail-booking-form');
+      const plan = form && form.querySelector('[name="period"]');
+      const open = selectedPeriod => {
+        if (selectedPeriod && plan) {
+          plan.value = selectedPeriod;
+          plan.dispatchEvent(new Event('change', { bubbles: true }));
+          form.querySelectorAll('.nesta-plan-option').forEach(item => item.classList.toggle('is-selected', item.dataset.period === selectedPeriod));
+        }
+        modal.classList.add('is-open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('nesta-modal-open');
+        const first = modal.querySelector('select,input,button');
+        if (first) window.setTimeout(() => first.focus(), 50);
+      };
+      const close = () => {
+        modal.classList.remove('is-open');
+        modal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('nesta-modal-open');
+      };
+      document.querySelectorAll('.nesta-open-booking').forEach(trigger => {
+        if (trigger.dataset.nestaBound === '1') return;
+        trigger.dataset.nestaBound = '1';
+        trigger.addEventListener('click', () => open());
+      });
+      document.querySelectorAll('.nesta-plan-option').forEach(option => {
+        if (option.dataset.nestaBound === '1') return;
+        option.dataset.nestaBound = '1';
+        option.addEventListener('click', () => open(option.dataset.period));
+      });
+      modal.querySelectorAll('[data-nesta-close]').forEach(node => node.addEventListener('click', close));
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && modal.classList.contains('is-open')) close();
+      });
     });
   }
 
