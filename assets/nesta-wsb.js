@@ -67,7 +67,7 @@
     const summary = (selector, value) => { const node = form.querySelector(selector); if (node) node.textContent = value; };
     const calculate = () => {
       const period = plan ? plan.value : '';
-      const selected = plan && plan.selectedOptions ? plan.selectedOptions[0] : null;
+      const selected = plan ? (plan.options[plan.selectedIndex] || null) : null;
       unitPrice = selected ? Number(selected.dataset.price || 0) : 0;
       const isHour = period === 'hour';
       if (hourFields) hourFields.hidden = !isHour;
@@ -142,7 +142,7 @@
       calculate();
     };
 
-    if (plan) plan.addEventListener('change', () => { clearCoupon(); defaultEndDate(); });
+    if (plan) { const onPlanChange = () => { clearCoupon(); defaultEndDate(); }; plan.addEventListener('change', onPlanChange); plan.addEventListener('input', onPlanChange); }
     calculate();
     if (start) start.addEventListener('change', () => { clearCoupon(); defaultEndDate(); checkDateAvailability(); });
     if (durationInput) durationInput.addEventListener('input', () => { clearCoupon(); defaultEndDate(); });
