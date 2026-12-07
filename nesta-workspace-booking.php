@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.4.3
+ * Version: 0.4.4
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.4.3';
+    const VERSION = '0.4.4';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -173,6 +173,7 @@ final class Nesta_Workspace_Booking {
     }
 
     public function render_package_meta_box($post) {
+        wp_enqueue_media();
         wp_nonce_field('nesta_save_package_meta', 'nesta_package_meta_nonce');
         $prices = get_post_meta($post->ID, '_nesta_prices', true); if (!is_array($prices)) $prices = [];
         $benefits = get_post_meta($post->ID, '_nesta_benefits', true); if (!is_array($benefits)) $benefits = [];
@@ -197,6 +198,11 @@ final class Nesta_Workspace_Booking {
         echo '<tr><th><label for="nesta_benefits">Benefits (one per line)</label></th><td><textarea class="large-text" rows="4" id="nesta_benefits" name="nesta_benefits">'.esc_textarea(implode("\n", $benefits)).'</textarea></td></tr>';
         echo '<tr><th><label for="nesta_audience">Ideal for (one per line)</label></th><td><textarea class="large-text" rows="3" id="nesta_audience" name="nesta_audience">'.esc_textarea(implode("\n", $audience)).'</textarea><p class="description">Short audience labels shown on the Spaces listing, e.g. Freelancers, Digital Nomads.</p></td></tr>';
         echo '<tr><th><label for="nesta_amenities">Amenities (one per line)</label></th><td><textarea class="large-text" rows="4" id="nesta_amenities" name="nesta_amenities">'.esc_textarea(implode("\n", $amenities)).'</textarea></td></tr>';
+        $gallery = get_post_meta($post->ID,'_nesta_gallery',true); if (!is_array($gallery)) $gallery = [];
+        echo '<tr><th>Space photo gallery</th><td><input type="hidden" id="nesta_gallery_ids" name="nesta_gallery_ids" value="'.esc_attr(implode(',',array_map('absint',$gallery))).'"><button type="button" class="button" id="nesta-gallery-select">Select gallery images</button> <button type="button" class="button" id="nesta-gallery-clear">Clear gallery</button><div id="nesta-gallery-preview" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">';
+        foreach ($gallery as $image_id) echo wp_get_attachment_image(absint($image_id),'thumbnail',false,['style'=>'width:76px;height:76px;object-fit:cover;border-radius:6px']);
+        echo '</div><p class="description">Select up to three images for the dedicated space page. The featured image is shown first.</p></td></tr>';
+        echo '<script>(function($){$(function(){var frame;$("#nesta-gallery-select").on("click",function(e){e.preventDefault();if(frame){frame.open();return;}frame=wp.media({title:"Select space gallery images",button:{text:"Use selected images"},multiple:true,library:{type:"image"}});frame.on("select",function(){var selection=frame.state().get("selection");var ids=[];var preview=$("#nesta-gallery-preview").empty();selection.each(function(item){var image=item.toJSON();ids.push(image.id);var src=image.sizes&&image.sizes.thumbnail?image.sizes.thumbnail.url:image.url;$("<img>").attr("src",src).css({width:"76px",height:"76px",objectFit:"cover",borderRadius:"6px"}).appendTo(preview);});$("#nesta_gallery_ids").val(ids.slice(0,3).join(","));});frame.open();});$("#nesta-gallery-clear").on("click",function(e){e.preventDefault();$("#nesta_gallery_ids").val("");$("#nesta-gallery-preview").empty();});});})(jQuery);</script>';
         echo '<tr><th>Featured package</th><td><label><input type="checkbox" name="nesta_featured" value="1" '.checked($featured, '1', false).'> Highlight this package as a popular choice</label></td></tr></table>';
     }
 
@@ -225,6 +231,9 @@ final class Nesta_Workspace_Booking {
                 $raw_text = isset($_POST['nesta_'.$field]) ? sanitize_textarea_field(wp_unslash($_POST['nesta_'.$field])) : '';
                 update_post_meta($post_id, $meta_key, array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $raw_text)))));
             }
+            $gallery_raw = sanitize_text_field(wp_unslash($_POST['nesta_gallery_ids'] ?? ''));
+            $gallery_ids = array_slice(array_values(array_unique(array_filter(array_map('absint',explode(',',$gallery_raw))))),0,3);
+            update_post_meta($post_id,'_nesta_gallery',$gallery_ids);
             update_post_meta($post_id, '_nesta_featured', isset($_POST['nesta_featured']) ? '1' : '0');
             update_post_meta($post_id, '_nesta_capacity', absint($_POST['nesta_capacity'] ?? 0));
             update_post_meta($post_id, '_nesta_available_spaces', absint($_POST['nesta_available_spaces'] ?? 0));
@@ -419,7 +428,9 @@ final class Nesta_Workspace_Booking {
         wp_enqueue_style('nesta-wsb');
         wp_enqueue_script('nesta-wsb');
         $prices = get_post_meta($package_id, '_nesta_prices', true); if (!is_array($prices)) $prices = [];
-        $image_ids = get_posts(['post_type'=>'attachment','post_mime_type'=>'image','post_parent'=>$package_id,'posts_per_page'=>6,'orderby'=>'menu_order ID','order'=>'ASC','fields'=>'ids']);
+        $gallery_ids = get_post_meta($package_id,'_nesta_gallery',true); if (!is_array($gallery_ids)) $gallery_ids = [];
+        $attached_ids = get_posts(['post_type'=>'attachment','post_mime_type'=>'image','post_parent'=>$package_id,'posts_per_page'=>6,'orderby'=>'menu_order ID','order'=>'ASC','fields'=>'ids']);
+        $image_ids = array_merge($gallery_ids,$attached_ids);
         $featured_id = get_post_thumbnail_id($package_id);
         if ($featured_id) array_unshift($image_ids, $featured_id);
         $image_ids = array_slice(array_values(array_unique(array_map('absint',$image_ids))),0,3);
