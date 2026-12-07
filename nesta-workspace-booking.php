@@ -956,12 +956,11 @@ final class Nesta_Workspace_Booking {
             'gateway_transaction_id'=>$payment ? $payment->gateway_transaction_id : ''
         ];
         $pdf = $this->build_receipt_pdf($this->receipt_payload($row));
-        $response = new WP_REST_Response($pdf,200);
-        $response->header('Content-Type','application/pdf');
-        $response->header('Content-Disposition','attachment; filename="nesta-receipt-'.$reference.'.pdf"');
-        $response->header('Content-Length',(string)strlen($pdf));
-        $response->header('Cache-Control','private, no-store, max-age=0');
-        return $response;
+        return rest_ensure_response([
+            'filename'=>'nesta-receipt-'.$reference.'.pdf',
+            'content'=>base64_encode($pdf),
+            'content_type'=>'application/pdf'
+        ]);
     }
 
     /** Calculate the inclusive end date for a calendar-based booking plan. */
