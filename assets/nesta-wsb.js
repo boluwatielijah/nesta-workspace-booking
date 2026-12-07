@@ -143,8 +143,24 @@
 
     if (plan) { const onPlanChange = () => { clearCoupon(); defaultEndDate(); calculate(); }; plan.addEventListener('change', onPlanChange); plan.addEventListener('input', onPlanChange); }
     calculate();
-    if (start) { const onStartDateChange = () => { clearCoupon(); defaultEndDate(); calculate(); checkDateAvailability(); }; start.addEventListener('change', onStartDateChange); start.addEventListener('input', onStartDateChange); }
-    if (durationInput) durationInput.addEventListener('input', () => { clearCoupon(); defaultEndDate(); });
+    if (start) {
+      const onStartDateChange = () => {
+        clearCoupon();
+        defaultEndDate();
+        calculate();
+        checkDateAvailability();
+      };
+      start.addEventListener('change', onStartDateChange);
+      start.addEventListener('input', onStartDateChange);
+      // Some mobile date pickers dispatch change late; blur is a reliable
+      // additional synchronization point and is harmless on desktop.
+      start.addEventListener('blur', onStartDateChange);
+    }
+    if (durationInput) {
+      const onDurationChange = () => { clearCoupon(); defaultEndDate(); calculate(); };
+      durationInput.addEventListener('input', onDurationChange);
+      durationInput.addEventListener('change', onDurationChange);
+    }
     if (end) end.addEventListener('change', () => { clearCoupon(); calculate(); });
     if (startTime) { const onStartTimeChange = () => { clearCoupon(); calculate(); if (plan && plan.value === 'hour' && startTime.value && (!endTime || !endTime.value) && availabilityMessage) { availabilityMessage.textContent = 'This booking must finish by ' + businessClose + '. Choose an earlier start time or a shorter duration.'; availabilityMessage.classList.add('is-error'); } else if (availabilityMessage) availabilityMessage.classList.remove('is-error'); }; startTime.addEventListener('change', onStartTimeChange); startTime.addEventListener('input', onStartTimeChange); }
 
@@ -176,13 +192,18 @@
       if (payButton) { payButton.disabled = false; payButton.textContent = pendingPaymentReference ? 'Check payment status' : 'Pay securely'; }
     };
     if (openCheckout && checkoutModal) {
-      openCheckout.addEventListener('click', async () => {
+      openCheckout.addEventListener('click', () => {
         if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
-        if (!start || !start.value || !end || !end.value) { if (message) message.textContent = 'Please select your booking dates.'; return; }
-        if (plan.value === 'hour' && (!startTime || !startTime.value || !endTime || !endTime.value || startTime.value < businessOpen || endTime.value > businessClose)) { if (message) message.textContent = 'Hourly bookings are available only between ' + businessOpen + ' and ' + businessClose + '. Choose a valid start time and duration.'; if (startTime) startTime.focus(); return; }
+        if (!start || !start.value) { if (message) message.textContent = 'Please select your booking date.'; if (start) start.focus(); return; }
+        // Always derive the end date immediately before opening checkout. Do not
+        // depend on a browser-specific date-input event having fired first.
         defaultEndDate();
-        const available = await checkDateAvailability();
-        if (!available) { if (message) message.textContent = 'Please select an available start date.'; return; }
+        if (!end || !end.value) { if (message) message.textContent = 'We could not calculate the end date. Please reselect your start date.'; return; }
+        if (plan.value === 'hour' && (!startTime || !startTime.value || !endTime || !endTime.value || startTime.value < businessOpen || endTime.value > businessClose)) {
+          if (message) message.textContent = 'Choose a start time and duration that finish between ' + businessOpen + ' and ' + businessClose + '.';
+          if (startTime) startTime.focus();
+          return;
+        }
         const customerFields = form.querySelector('.nesta-customer-checkout-fields');
         if (customerFields) customerFields.querySelectorAll('[data-checkout-required]').forEach(field => { field.required = true; });
         checkoutModal.classList.remove('is-processing');
@@ -409,9 +430,15 @@
         return;
       }
       if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
-      if (!start || !start.value || !end || !end.value) { if (message) message.textContent = 'Please select your booking dates.'; return; }
-      if (end.value < start.value) { if (message) message.textContent = 'End date must be on or after the start date.'; return; }
+      if (!start || !start.value) { if (message) message.textContent = 'Please select your booking date.'; return; }
+      // Recalculate immediately before building the booking payload.
       defaultEndDate();
+      if (!end || !end.value || end.value < start.value) { if (message) message.textContent = 'The booking end date could not be calculated. Please reselect the start date.'; return; }
+      if (plan.value === 'hour' && (!startTime || !startTime.value || !endTime || !endTime.value || startTime.value < businessOpen || endTime.value > businessClose)) {
+        if (message) message.textContent = 'Choose an hourly start time and duration within business hours (' + businessOpen + '–' + businessClose + ').';
+        if (startTime) startTime.focus();
+        return;
+      }
       const dateAvailable = await checkDateAvailability();
       if (!dateAvailable) { if (message) message.textContent = 'Please select an available start date.'; return; }
       calculate();
@@ -501,8 +528,17 @@
   }
 
   const bootBooking = () => { document.querySelectorAll('.nesta-detail-booking-form').forEach(initBookingForm); initBookingModals(); };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootBooking);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootBooking, { once: true });
   else bootBooking();
+  // Elementor and some optimization plugins can insert the dedicated booking
+  // form after DOMContentLoaded. Observe late insertions without reinitializing
+  // forms that already have their data.nestaReady guard.
+  if (window.MutationObserver && document.documentElement) {
+    const bookingObserver = new MutationObserver(records => {
+      if (records.some(record => record.addedNodes && record.addedNodes.length)) bootBooking();
+    });
+    bookingObserver.observe(document.documentElement, { childList: true, subtree: true });
+  }
   document.addEventListener('elementor/frontend/init', () => {
     if (window.elementorFrontend && window.elementorFrontend.hooks) {
       window.elementorFrontend.hooks.addAction('frontend/element_ready/global', ($scope) => {
