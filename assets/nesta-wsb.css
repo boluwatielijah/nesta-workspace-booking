@@ -604,3 +604,63 @@ body.nesta-receipt-open{overflow:hidden}
  .elementor-widget-nesta_workspace_packages .nesta-packages,
  .elementor .elementor-widget-shortcode .nesta-packages{grid-template-columns:repeat(var(--nesta-columns-mobile,1),minmax(0,1fr))!important}
 }
+
+
+/* 0.5.8 — full-width package photography followed by details */
+.nesta-package-page-shell .nesta-space-gallery{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:12px;
+  width:min(100% - 48px,1240px);margin:8px auto 12px
+}
+.nesta-package-page-shell .nesta-space-gallery-main{
+  width:100%;height:clamp(300px,48vw,570px);overflow:hidden;border-radius:22px;
+  background:#eceee7;box-shadow:0 14px 38px rgba(30,36,22,.09)
+}
+.nesta-package-page-shell .nesta-space-gallery-main img{
+  display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+}
+.nesta-package-page-shell .nesta-space-gallery-thumbs{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px
+}
+.nesta-package-page-shell .nesta-space-gallery-thumbs img{
+  display:block;width:100%;height:clamp(100px,14vw,170px);object-fit:cover;border-radius:13px;background:#eceee7
+}
+.nesta-package-page-shell .nesta-package-detail{padding-top:4px}
+.nesta-package-page-shell .nesta-space-overview{display:block}
+.nesta-package-page-shell .nesta-space-overview-copy{max-width:920px}
+.nesta-package-page-shell .nesta-space-overview-copy h2{margin-top:0}
+.nesta-package-page-shell .nesta-space-overview-copy .nesta-detail-copy{max-width:900px}
+.nesta-receipt-modal[hidden],.nesta-payment-processing[hidden]{display:none!important}
+.nesta-receipt-modal{position:fixed;inset:0;z-index:1000005;display:grid;place-items:center;padding:22px}
+.nesta-receipt-modal .nesta-receipt-backdrop{position:absolute;inset:0;background:rgba(19,23,15,.72);backdrop-filter:blur(6px)}
+.nesta-payment-processing{
+  position:relative;z-index:2;width:min(100%,480px);padding:42px 34px 36px;
+  border-radius:22px;background:#fff;text-align:center;box-shadow:0 28px 90px rgba(0,0,0,.25)
+}
+.nesta-processing-spinner{
+  display:block;width:54px;height:54px;margin:0 auto 24px;border:4px solid #e8eadf;
+  border-top-color:var(--nesta-primary);border-right-color:var(--nesta-primary);
+  border-radius:50%;animation:nesta-payment-spin .85s linear infinite
+}
+.nesta-processing-eyebrow{margin:0 0 10px!important;color:#858b78;font-size:.7rem!important;font-weight:800;letter-spacing:.15em}
+.nesta-payment-processing h2{margin:0 0 10px;color:var(--nesta-primary);font-size:1.65rem;letter-spacing:-.03em}
+.nesta-processing-message{max-width:350px;margin:0 auto 22px;color:#62685a;font-size:.92rem;line-height:1.65}
+.nesta-processing-progress{height:5px;width:100%;overflow:hidden;border-radius:99px;background:#eceee7;margin:0 auto 15px}
+.nesta-processing-progress span{display:block;width:38%;height:100%;border-radius:99px;background:var(--nesta-primary);animation:nesta-payment-progress 1.5s ease-in-out infinite}
+.nesta-payment-processing small{display:block;color:#858b78;font-size:.76rem;line-height:1.5}
+@keyframes nesta-payment-spin{to{transform:rotate(360deg)}}
+@keyframes nesta-payment-progress{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+.nesta-receipt-modal .nesta-receipt-dialog{position:relative;z-index:2;width:min(100%,620px);max-height:min(92vh,900px);overflow:auto;border-radius:22px;background:#fff;box-shadow:0 28px 90px rgba(0,0,0,.25)}
+.nesta-receipt-modal .nesta-receipt-close[hidden]{display:none!important}
+@media(max-width:767px){
+ .nesta-package-page-shell .nesta-space-gallery{width:calc(100% - 32px);margin-top:6px;gap:8px}
+ .nesta-package-page-shell .nesta-space-gallery-main{height:clamp(230px,68vw,360px);border-radius:16px}
+ .nesta-package-page-shell .nesta-space-gallery-thumbs{gap:8px}
+ .nesta-package-page-shell .nesta-space-gallery-thumbs img{height:100px;border-radius:10px}
+ .nesta-receipt-modal{padding:12px;align-items:center}
+ .nesta-payment-processing{padding:34px 22px 28px;border-radius:18px}
+ .nesta-receipt-modal .nesta-receipt-dialog{max-height:94vh;border-radius:18px}
+}
+@media(prefers-reduced-motion:reduce){
+ .nesta-processing-spinner,.nesta-processing-progress span{animation:none}
+ .nesta-processing-spinner{border-top-color:var(--nesta-primary)}
+}
