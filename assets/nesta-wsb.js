@@ -40,7 +40,7 @@
     let selectedDateAvailable = null;
     const submit = form.querySelector('button[type="submit"]');
     const modal = form.closest('.nesta-booking-modal');
-    const receiptPanel = modal ? modal.querySelector('.nesta-receipt') : null;
+    const receiptPanel = (modal || form.parentElement) ? (modal ? modal.querySelector('.nesta-receipt') : form.parentElement.querySelector('.nesta-receipt')) : null;
     let unitPrice = 0;
     let discount = 0;
     let appliedCoupon = '';
@@ -307,6 +307,8 @@
       }
       const checkoutFields = form.querySelector('.nesta-customer-checkout-fields');
       if (checkoutFields && checkoutFields.hidden) {
+        const termsCheckbox = form.querySelector('[name="accept_terms"]');
+        if (termsCheckbox && !termsCheckbox.checked) { if (message) message.textContent = 'Please agree to the Terms and Conditions before continuing.'; termsCheckbox.focus(); return; }
         if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
         if (!start || !start.value || !end || !end.value) { if (message) message.textContent = 'Please select your booking dates.'; return; }
         if (end.value < start.value) { if (message) message.textContent = 'End date must be on or after the start date.'; return; }
