@@ -47,7 +47,7 @@ $first_term = (!is_wp_error($terms) && $terms) ? $terms[0] : null;
         <section class="nesta-space-category-panel<?php echo $index===0?' is-active':''; ?>" data-category-panel="<?php echo esc_attr($term->slug); ?>" <?php echo $index===0?'':'hidden'; ?>>
           <div class="nesta-space-category-heading">
             <span class="nesta-eyebrow">FIND YOUR FIT</span>
-            <h2><?php echo esc_html($term->name); ?></h2>
+            <h2><?php echo esc_html($term->slug==='co-working-spaces' ? 'Co-working Spaces' : $term->name); ?></h2>
             <?php if ($term->slug==='co-working-spaces'): ?>
               <p>Built for builders. Our cowork space is where ideas take root, from solo deep work to spontaneous collaboration. Book now!</p>
             <?php else: ?>
