@@ -90,7 +90,7 @@
       // Show the selected plan's price immediately, even before a date is chosen.
       // Date/time selection controls booking validity, not whether the customer can see the price.
       let units = period ? selectedDuration : 0;
-      if (isHour) units = (startTime && endTime && startTime.value && endTime.value) ? selectedDuration : 0;
+      // An hourly plan displays its per-hour price immediately; time selection validates the booking, not price visibility.
       const subtotal = unitPrice * Math.max(0, units);
       discount = Math.min(discount, subtotal);
       summary('[data-summary-plan]', selected && selected.value ? selected.textContent.split('—')[0].trim() : 'Please select a plan');
