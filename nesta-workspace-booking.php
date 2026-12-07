@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.5.4
+ * Version: 0.5.5
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.5.4';
+    const VERSION = '0.5.5';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -464,24 +464,29 @@ final class Nesta_Workspace_Booking {
               <h1><?php echo esc_html(get_the_title($package_id)); ?></h1>
               <?php if (has_excerpt($package_id)): ?><p class="nesta-detail-tagline"><?php echo esc_html(get_the_excerpt($package_id)); ?></p><?php endif; ?>
             </div>
-            <?php if ($image_ids): ?>
-              <div class="nesta-package-gallery" data-image-count="<?php echo esc_attr(count($image_ids)); ?>" aria-label="<?php echo esc_attr(get_the_title($package_id)); ?> photo gallery">
-                <?php foreach ($image_ids as $index=>$image_id): ?><figure><?php echo wp_get_attachment_image($image_id, 'large', false, ['loading'=>'lazy','alt'=>esc_attr(get_the_title($package_id).' — view '.($index+1))]); ?></figure><?php endforeach; ?>
-              </div>
-            <?php endif; ?>
           </header>
 
           <div class="nesta-package-detail">
             <main class="nesta-detail-main">
-              <section class="nesta-detail-section">
-                <h2>About the space</h2>
-                <div class="nesta-detail-copy"><?php echo apply_filters('the_content', get_post_field('post_content', $package_id)); ?></div>
-                <ul class="nesta-space-facts">
-                  <?php if ($capacity > 0): ?><li><span>Capacity</span><strong><?php echo esc_html($capacity); ?> people</strong></li><?php endif; ?>
-                  <?php if ($available !== '' && (int)$available >= 0): ?><li><span>Available spaces</span><strong><?php echo esc_html($available); ?></strong></li><?php endif; ?>
-                  <?php if ($hours): ?><li><span>Operating hours</span><strong><?php echo esc_html($hours); ?></strong></li><?php endif; ?>
-                </ul>
-                <?php if ($closed_days): ?><p class="nesta-closed-days-note"><?php echo esc_html(implode(', ', array_filter(array_map(function($day) use ($closed_labels) { return $closed_labels[$day] ?? ''; }, $closed_days)))); ?> are excluded from all bookings.</p><?php endif; ?>
+              <section class="nesta-detail-section nesta-space-overview-section">
+                <div class="nesta-space-overview">
+                  <?php if ($image_ids): ?>
+                    <div class="nesta-space-overview-media">
+                      <?php echo wp_get_attachment_image($image_ids[0], 'large', false, ['loading'=>'lazy','alt'=>esc_attr(get_the_title($package_id).' workspace')]); ?>
+                      <?php if (count($image_ids) > 1): ?><div class="nesta-space-overview-thumbs"><?php foreach (array_slice($image_ids,1) as $thumb_id) echo wp_get_attachment_image($thumb_id,'medium',false,['loading'=>'lazy','alt'=>esc_attr(get_the_title($package_id).' workspace view')]); ?></div><?php endif; ?>
+                    </div>
+                  <?php endif; ?>
+                  <div class="nesta-space-overview-copy">
+                    <h2>About the space</h2>
+                    <div class="nesta-detail-copy"><?php echo apply_filters('the_content', get_post_field('post_content', $package_id)); ?></div>
+                    <ul class="nesta-space-facts">
+                      <?php if ($capacity > 0): ?><li><span>Capacity</span><strong><?php echo esc_html($capacity); ?> people</strong></li><?php endif; ?>
+                      <?php if ($available !== '' && (int)$available >= 0): ?><li><span>Available spaces</span><strong><?php echo esc_html($available); ?></strong></li><?php endif; ?>
+                      <?php if ($hours): ?><li><span>Operating hours</span><strong><?php echo esc_html($hours); ?></strong></li><?php endif; ?>
+                    </ul>
+                    <?php if ($closed_days): ?><p class="nesta-closed-days-note"><?php echo esc_html(implode(', ', array_filter(array_map(function($day) use ($closed_labels) { return $closed_labels[$day] ?? ''; }, $closed_days)))); ?> are excluded from all bookings.</p><?php endif; ?>
+                  </div>
+                </div>
               </section>
 
               <?php if ($amenities): ?>
@@ -515,7 +520,7 @@ final class Nesta_Workspace_Booking {
                   </div>
                   <div class="nesta-field"><label for="nesta_start_date">Date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small>Please select a plan</small><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
                   <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" required><small class="nesta-duration-label">1 day</small></div>
-                  <div class="nesta-field nesta-hour-fields" hidden><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"><label for="nesta_end_time">Automatically calculated end time</label><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true"><small>Your end time updates automatically when you change the start time or number of hours.</small></div>
+                  <div class="nesta-field nesta-hour-fields" hidden><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true"><small>Based on your selected start time and duration.</small></div>
                   <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
                   <div class="nesta-coupon"><label for="nesta_coupon_code">Got a coupon?</label><div class="nesta-coupon-row"><input id="nesta_coupon_code" type="text" name="coupon_code" placeholder="Enter coupon code"><button type="button" class="nesta-coupon-apply">Apply</button></div><small class="nesta-coupon-message" aria-live="polite"></small></div>
                   <div class="nesta-summary"><h3>Booking Summary</h3><dl><div><dt>Space:</dt><dd><?php echo esc_html(get_the_title($package_id)); ?></dd></div><div><dt>Plan:</dt><dd data-summary-plan>Please select a plan</dd></div><div><dt>Start Date:</dt><dd data-summary-start>--</dd></div><div><dt>End Date:</dt><dd data-summary-end>--</dd></div><div class="nesta-discount-row" hidden><dt>Discount:</dt><dd data-summary-discount>₦0</dd></div><div class="nesta-summary-total"><dt>Total:</dt><dd data-summary-total>₦0</dd></div></dl></div>
@@ -544,12 +549,13 @@ final class Nesta_Workspace_Booking {
                 <div class="nesta-receipt-modal" hidden aria-hidden="true">
                   <div class="nesta-receipt-backdrop"></div>
                   <div class="nesta-receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="nesta-receipt-title">
+                    <button type="button" class="nesta-receipt-close" aria-label="Close receipt">×</button>
                     <div class="nesta-receipt" hidden>
                       <div class="nesta-receipt-success"><span aria-hidden="true">✓</span><h2 id="nesta-receipt-title">Booking confirmed</h2><p>Your payment has been verified. Your receipt has also been sent to your email address. Present the QR code on your PDF receipt at the front desk for verification.</p></div>
                       <div class="nesta-receipt-details"></div>
                       <div class="nesta-receipt-actions">
                         <button type="button" class="nesta-button nesta-download-receipt">Download receipt (PDF)</button>
-                        <a class="nesta-button nesta-book-another" href="<?php echo esc_url(get_post_type_archive_link('nesta_package')); ?>">Book another space</a>
+                        <a class="nesta-button nesta-book-another" href="<?php echo esc_url(get_post_type_archive_link('nesta_package')); ?>">Explore our space</a>
                       </div>
                     </div>
                   </div>
@@ -827,26 +833,27 @@ final class Nesta_Workspace_Booking {
         if (!$row || !is_email($row->customer_email)) return;
         $receipt = $this->receipt_payload($row);
         $subject = 'Your Nesta Workspace booking receipt — '.$receipt['reference'];
-        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f"><div style="padding:28px;background:#52593a;color:#fff"><h1 style="margin:0;font-size:24px">Nesta Workspace</h1><p style="margin:8px 0 0">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Dates</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_date'].' – '.$receipt['end_date']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
+        $logo_id = absint(get_theme_mod('custom_logo'));
+        $logo_url = $logo_id ? wp_get_attachment_image_url($logo_id, 'full') : '';
+        $brand_header = $logo_url
+            ? '<img src="'.esc_url($logo_url).'" alt="Nesta Workspace" style="display:block;max-width:190px;max-height:64px;width:auto;height:auto;object-fit:contain">'
+            : '<strong style="font-size:24px;letter-spacing:-.5px;color:#fff">nesta</strong>';
+        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:26px 28px;background:#52593a;color:#fff">'.$brand_header.'<p style="margin:12px 0 0;color:#fff">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Dates</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_date'].' – '.$receipt['end_date']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">Your PDF receipt is attached to this email. You can also present its QR code at the front desk for verification.</p><p>We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
         $headers = ['Content-Type: text/html; charset=UTF-8'];
         $pdf = $this->build_receipt_pdf($receipt);
-        // Front-end payment verification may not have loaded WordPress' admin file helpers.
-        // Use PHP's built-in temporary-file API so a missing wp_tempnam() cannot crash
-        // an otherwise successful payment verification request.
-        $tmp = function_exists('get_temp_dir')
-            ? tempnam(get_temp_dir(), 'nesta-receipt-')
-            : tempnam(sys_get_temp_dir(), 'nesta-receipt-');
+        $tmp = tempnam(function_exists('get_temp_dir') ? get_temp_dir() : sys_get_temp_dir(), 'nesta-receipt-');
         if ($tmp) {
-            $written = file_put_contents($tmp, $pdf, LOCK_EX);
-            if ($written !== false && $written === strlen($pdf)) {
-                wp_mail($row->customer_email, $subject, $html, $headers, [$tmp]);
-            } else {
-                wp_mail($row->customer_email, $subject, $html, $headers);
-            }
+            $attachment = $tmp.'.pdf';
+            @unlink($attachment);
+            $written = file_put_contents($attachment, $pdf, LOCK_EX);
             @unlink($tmp);
-        } else {
-            wp_mail($row->customer_email, $subject, $html, $headers);
+            if ($written !== false && $written === strlen($pdf)) {
+                wp_mail($row->customer_email, $subject, $html, $headers, [$attachment]);
+                @unlink($attachment);
+                return;
+            }
         }
+        wp_mail($row->customer_email, $subject, $html, $headers);
     }
 
     /**
