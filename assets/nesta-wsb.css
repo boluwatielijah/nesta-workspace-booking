@@ -289,3 +289,7 @@ body.single-nesta_package .breadcrumb{display:none!important}
  .nesta-detail-copy{font-size:1.04rem;line-height:1.8}
  .nesta-spaces-archive .nesta-package-description{font-size:.98rem}
 }
+
+.nesta-category-tab .nesta-category-chevron svg{display:block;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nesta-sidebar-help>a{font-size:1rem;min-height:44px}
+.nesta-sidebar-help>a .nesta-button-icon{width:17px;height:17px}
