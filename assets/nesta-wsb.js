@@ -143,6 +143,18 @@
 
     const checkoutModal = form.querySelector('.nesta-checkout-modal');
     const openCheckout = form.querySelector('.nesta-open-checkout');
+    const setCheckoutOpen = isOpen => {
+      if (!checkoutModal) return;
+      checkoutModal.hidden = !isOpen;
+      checkoutModal.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
+      document.body.classList.toggle('nesta-checkout-open', isOpen);
+    };
+    const reopenCheckoutForRetry = text => {
+      setCheckoutOpen(true);
+      if (message) message.textContent = text || 'Your booking is still awaiting payment. You can try again or check the payment status.';
+      const payButton = form.querySelector('.nesta-pay-submit');
+      if (payButton) { payButton.disabled = false; payButton.textContent = pendingPaymentReference ? 'Check payment status' : 'Pay securely'; }
+    };
     if (openCheckout && checkoutModal) {
       openCheckout.addEventListener('click', async () => {
         if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
@@ -154,18 +166,14 @@
         if (!available) { if (message) message.textContent = 'Please select an available start date.'; return; }
         const customerFields = form.querySelector('.nesta-customer-checkout-fields');
         if (customerFields) customerFields.querySelectorAll('[data-checkout-required]').forEach(field => { field.required = true; });
-        checkoutModal.hidden = false;
         checkoutModal.classList.remove('is-processing');
-        checkoutModal.setAttribute('aria-hidden', 'false');
-        document.body.classList.add('nesta-checkout-open');
+        setCheckoutOpen(true);
         if (message) message.textContent = '';
         const first = checkoutModal.querySelector('input,select');
         if (first) first.focus();
       });
       checkoutModal.querySelectorAll('[data-checkout-close]').forEach(node => node.addEventListener('click', () => {
-        checkoutModal.hidden = true;
-        checkoutModal.setAttribute('aria-hidden', 'true');
-        document.body.classList.remove('nesta-checkout-open');
+        setCheckoutOpen(false);
       }));
     }
 
@@ -222,8 +230,7 @@
       const download = receiptPanel.querySelector('.nesta-download-receipt');
       if (download) download.dataset.reference = receipt.reference;
       form.hidden = true;
-      if (checkoutModal) { checkoutModal.hidden = true; checkoutModal.setAttribute('aria-hidden', 'true'); }
-      document.body.classList.remove('nesta-checkout-open');
+      setCheckoutOpen(false);
       receiptPanel.hidden = false;
       if (message) message.textContent = '';
       if (modal) {
@@ -284,9 +291,7 @@
       if (attempt === 0) { if (paymentPolling) return; paymentPolling = true; }
       if (attempt >= 24) {
         paymentPolling = false;
-        if (message) message.textContent = 'Payment is still being confirmed. Use Check payment status to safely verify the same transaction. Do not create a second booking if your bank has already debited you.';
-        submit.disabled = false;
-        submit.textContent = 'Check payment status';
+        reopenCheckoutForRetry('Payment is still being confirmed. You can check the same transaction again. Please do not create another booking if your bank has already debited you.');
         return;
       }
       try {
@@ -294,9 +299,7 @@
         if (complete) { paymentPolling = false; return; }
       } catch (error) {
         paymentPolling = false;
-        if (message) message.textContent = error.message;
-        submit.disabled = false;
-        submit.textContent = 'Check payment status';
+        reopenCheckoutForRetry(error.message);
         return;
       }
       window.setTimeout(() => pollPayment(reference, attempt + 1), 3500);
@@ -311,26 +314,19 @@
           const complete = await verifyPayment(pendingPaymentReference);
           if (complete) return;
           if (window.PaystackPop && pendingAccessCode) {
+            setCheckoutOpen(false);
             const popup = new PaystackPop();
             popup.resumeTransaction(pendingAccessCode, {
               onSuccess: () => pollPayment(pendingPaymentReference, 0),
-              onCancel: () => {
-                if (message) message.textContent = 'Checkout was closed. Your existing booking is still awaiting payment; you can check it again when ready.';
-                submit.disabled = false;
-                submit.textContent = 'Check payment status';
-              },
-              onError: error => {
-                if (message) message.textContent = error && error.message ? error.message : 'Paystack could not open checkout.';
-                submit.disabled = false;
-                submit.textContent = 'Check payment status';
-              }
+              onCancel: () => reopenCheckoutForRetry('Payment was not completed. Your reservation is saved, and you can safely try again.'),
+              onError: error => reopenCheckoutForRetry(error && error.message ? error.message : 'Paystack could not open checkout. Please try again.')
             });
             pollPayment(pendingPaymentReference, 0);
           }
         } catch (error) {
           if (message) message.textContent = error.message;
         } finally {
-          if (!receiptPanel || receiptPanel.hidden) {
+          if ((!receiptPanel || receiptPanel.hidden) && (!checkoutModal || !checkoutModal.hidden)) {
             submit.disabled = false;
             submit.textContent = 'Check payment status';
           }
@@ -387,20 +383,15 @@
         pendingPaymentReference = result.payment.reference;
         pendingAccessCode = result.payment.access_code;
         if (!window.PaystackPop) throw new Error('Secure checkout could not load. Your booking reference is saved; please refresh the page and use Check payment status.');
-        if (message) message.textContent = 'Your booking is ready. Complete payment in the secure Paystack window.';
+        if (message) message.textContent = 'Opening secure Paystack checkout…';
+        // Close our details dialog before Paystack opens its own overlay.
+        // This prevents two stacked modals and keeps Paystack's payment controls accessible.
+        setCheckoutOpen(false);
         const popup = new PaystackPop();
         popup.resumeTransaction(result.payment.access_code, {
           onSuccess: () => pollPayment(result.payment.reference, 0),
-          onCancel: () => {
-            if (message) message.textContent = 'Checkout was closed. Your booking is still awaiting payment; you can continue when ready.';
-            submit.disabled = false;
-            submit.textContent = 'Check payment status';
-          },
-          onError: error => {
-            if (message) message.textContent = error && error.message ? error.message : 'Paystack could not open checkout.';
-            submit.disabled = false;
-            submit.textContent = 'Check payment status';
-          }
+          onCancel: () => reopenCheckoutForRetry('Payment was not completed. Your reservation is saved, and you can safely try again.'),
+          onError: error => reopenCheckoutForRetry(error && error.message ? error.message : 'Paystack could not open checkout. Please try again.')
         });
         pollPayment(result.payment.reference, 0);
       } catch (error) {
