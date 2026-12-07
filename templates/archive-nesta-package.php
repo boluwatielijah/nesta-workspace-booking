@@ -15,7 +15,6 @@ $first_term = (!is_wp_error($terms) && $terms) ? $terms[0] : null;
 <main class="nesta-spaces-archive">
   <section class="nesta-spaces-hero">
     <div class="nesta-spaces-hero-inner">
-      <span class="nesta-eyebrow">THE ASSEMBLY · NESTA WORKSPACE</span>
       <h1>Browse<br>our Spaces</h1>
       <p>We believe place isn't passive. It forms people. The Assembly is intentionally designed to catalyze: Genius, through adjacency. Grit, through shared purpose. Growth, through rituals of excellence.</p>
     </div>
