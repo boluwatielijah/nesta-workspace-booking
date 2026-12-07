@@ -42,6 +42,21 @@
     const modal = form.closest('.nesta-booking-modal');
     const receiptPanel = (modal || form.parentElement) ? (modal ? modal.querySelector('.nesta-receipt') : form.parentElement.querySelector('.nesta-receipt')) : null;
     const receiptModal = form.parentElement ? form.parentElement.querySelector('.nesta-receipt-modal') : null;
+    if (receiptModal && receiptModal.dataset.closeBound !== '1') {
+      receiptModal.dataset.closeBound = '1';
+      const closeReceipt = () => {
+        receiptModal.hidden = true;
+        receiptModal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('nesta-receipt-open');
+      };
+      const closeButton = receiptModal.querySelector('.nesta-receipt-close');
+      if (closeButton) closeButton.addEventListener('click', closeReceipt);
+      const backdrop = receiptModal.querySelector('.nesta-receipt-backdrop');
+      if (backdrop) backdrop.addEventListener('click', closeReceipt);
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !receiptModal.hidden) closeReceipt();
+      });
+    }
     let unitPrice = 0;
     let discount = 0;
     let appliedCoupon = '';
