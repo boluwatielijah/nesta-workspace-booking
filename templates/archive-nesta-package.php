@@ -31,7 +31,7 @@ $first_term = (!is_wp_error($terms) && $terms) ? $terms[0] : null;
             <?php if ($icon==='calendar'): ?><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
             <?php elseif ($icon==='users'): ?><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg>
             <?php else: ?><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><?php endif; ?>
-            <span><?php echo esc_html($term->name); ?></span><span class="nesta-category-chevron" aria-hidden="true">→</span>
+            <span><?php echo esc_html($term->slug === 'co-working-spaces' ? 'Co-work Spaces' : $term->name); ?></span><span class="nesta-category-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
           </button>
         <?php endforeach; endif; ?>
       </nav>
@@ -39,7 +39,7 @@ $first_term = (!is_wp_error($terms) && $terms) ? $terms[0] : null;
         <span class="nesta-eyebrow">NEED HELP?</span>
         <h3>Need a hand finding your space?</h3>
         <p>Contact our team for personalised assistance with booking your ideal space.</p>
-        <a href="<?php echo esc_url(home_url('/contact/')); ?>">Contact Us <span aria-hidden="true">→</span></a>
+        <a href="<?php echo esc_url(home_url('/contact/')); ?>">Contact Us <svg class="nesta-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M7 7h10v10"/></svg></a>
       </div>
     </aside>
     <div class="nesta-space-category-content">
