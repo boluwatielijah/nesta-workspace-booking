@@ -459,7 +459,7 @@ final class Nesta_Workspace_Booking {
                 <div class="nesta-detail-copy"><?php echo apply_filters('the_content', get_post_field('post_content', $package_id)); ?></div>
                 <ul class="nesta-space-facts">
                   <?php if ($capacity>0): ?><li><span>Capacity</span><strong><?php echo esc_html($capacity); ?> people</strong></li><?php endif; ?>
-                  <?php if ($available !== ''): ?><li><span>Available spaces</span><strong><?php echo esc_html($available); ?></strong></li><?php endif; ?>
+                  <?php if ($available !== '' && (int)$available>0): ?><li><span>Available spaces</span><strong><?php echo esc_html($available); ?></strong></li><?php endif; ?>
                   <?php if ($hours): ?><li><span>Operating hours</span><strong><?php echo esc_html($hours); ?></strong></li><?php endif; ?>
                 </ul>
                 <?php if ($closed_days): ?><p class="nesta-closed-days-note"><?php echo esc_html(implode(', ',array_map(function($day) use ($closed_labels){ return $closed_labels[$day] ?? ''; },$closed_days))); ?> are excluded from all bookings.</p><?php endif; ?>
@@ -642,13 +642,17 @@ final class Nesta_Workspace_Booking {
             }
             $initialise_body = json_decode(wp_remote_retrieve_body($initialise),true);
             if (wp_remote_retrieve_response_code($initialise)>=300 || empty($initialise_body['status']) || empty($initialise_body['data']['access_code'])) {
+                $wpdb->update($wpdb->prefix.'nesta_bookings',['status'=>'payment_initialization_failed','updated_at'=>current_time('mysql')],['id'=>$booking_id]);
                 return new WP_Error('payment_initialisation_failed',sanitize_text_field($initialise_body['message'] ?? 'Paystack could not prepare checkout. Please try again.'),['status'=>502]);
             }
             $payment_saved = $wpdb->insert($wpdb->prefix.'nesta_payments',[
                 'booking_id'=>$booking_id,'gateway'=>'paystack','transaction_ref'=>$ref,
                 'amount'=>(int)round($total*100),'status'=>'initiated','raw_response'=>wp_json_encode($initialise_body),'created_at'=>$now
             ]);
-            if (!$payment_saved) return new WP_Error('payment_record_failed','We could not save the payment session. Please contact Nesta before trying again.',['status'=>500]);
+            if (!$payment_saved) {
+                $wpdb->update($wpdb->prefix.'nesta_bookings',['status'=>'payment_initialization_failed','updated_at'=>current_time('mysql')],['id'=>$booking_id]);
+                return new WP_Error('payment_record_failed','We could not save the payment session. Please contact Nesta before trying again.',['status'=>500]);
+            }
             return rest_ensure_response([
                 'booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),
                 'payment'=>['gateway'=>'paystack','reference'=>$ref,'access_code'=>sanitize_text_field($initialise_body['data']['access_code']),'amount'=>(int)round($total*100)],
