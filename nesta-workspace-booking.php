@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.5.5
+ * Version: 0.5.6
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.5.5';
+    const VERSION = '0.5.6';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -1136,30 +1136,46 @@ final class Nesta_Workspace_Booking {
 
     public function admin_bookings() {
         global $wpdb;
-        $start = sanitize_text_field(wp_unslash($_GET['start_date'] ?? ''));
-        $end = sanitize_text_field(wp_unslash($_GET['end_date'] ?? ''));
+        $table = $wpdb->prefix.'nesta_bookings';
+        $start_date = sanitize_text_field(wp_unslash($_GET['start_date'] ?? ''));
+        $end_date = sanitize_text_field(wp_unslash($_GET['end_date'] ?? ''));
         $status = sanitize_key(wp_unslash($_GET['status'] ?? ''));
         $payment_status = sanitize_key(wp_unslash($_GET['payment_status'] ?? ''));
-        $where = []; $params = [];
-        if ($this->valid_date($start)) { $where[] = 'start_date >= %s'; $params[] = $start; }
-        if ($this->valid_date($end)) { $where[] = 'start_date <= %s'; $params[] = $end; }
+        $search = sanitize_text_field(wp_unslash($_GET['s'] ?? ''));
+        $paged = max(1, absint($_GET['paged'] ?? 1));
+        $per_page = 25;
         $allowed_statuses = ['pending_payment','confirmed','expired','payment_initialization_failed'];
-        if (in_array($status,$allowed_statuses,true)) { $where[] = 'status = %s'; $params[] = $status; }
-        if (in_array($payment_status,['paid','unpaid'],true)) { $where[] = 'payment_status = %s'; $params[] = $payment_status; }
-        $sql = "SELECT * FROM {$wpdb->prefix}nesta_bookings";
-        if ($where) $sql .= ' WHERE '.implode(' AND ',$where);
-        $sql .= ' ORDER BY created_at DESC';
-        $query = $params ? $wpdb->prepare($sql,$params) : $sql;
-        $rows = $wpdb->get_results($query);
+        $where = []; $params = [];
+        if ($this->valid_date($start_date)) { $where[] = 'b.start_date >= %s'; $params[] = $start_date; }
+        if ($this->valid_date($end_date)) { $where[] = 'b.start_date <= %s'; $params[] = $end_date; }
+        if (in_array($status,$allowed_statuses,true)) { $where[] = 'b.status = %s'; $params[] = $status; }
+        if (in_array($payment_status,['paid','unpaid'],true)) { $where[] = 'b.payment_status = %s'; $params[] = $payment_status; }
+        if ($search !== '') {
+            $like = '%'.$wpdb->esc_like($search).'%';
+            $where[] = '(b.booking_ref LIKE %s OR b.customer_name LIKE %s OR b.customer_email LIKE %s OR b.customer_phone LIKE %s OR package.post_title LIKE %s)';
+            array_push($params,$like,$like,$like,$like,$like);
+        }
+        $where_sql = $where ? ' WHERE '.implode(' AND ',$where) : '';
+        $join = " FROM $table b LEFT JOIN {$wpdb->posts} package ON package.ID=b.package_id";
+        $total = (int)$wpdb->get_var($params ? $wpdb->prepare("SELECT COUNT(*)".$join.$where_sql,$params) : "SELECT COUNT(*)".$join.$where_sql);
+        $pages = max(1,(int)ceil($total/$per_page));
+        $paged = min($paged,$pages);
+        $offset = ($paged-1)*$per_page;
+        $query = "SELECT b.*".$join.$where_sql." ORDER BY b.created_at DESC LIMIT %d OFFSET %d";
+        $rows = $wpdb->get_results($wpdb->prepare($query,array_merge($params,[$per_page,$offset])));
+        $stats = $wpdb->get_row("SELECT COUNT(*) AS total, SUM(payment_status='paid') AS paid, SUM(status='pending_payment' AND payment_status='unpaid') AS awaiting FROM $table");
 
         if (!empty($_GET['nesta_export']) && $_GET['nesta_export']==='1') {
             check_admin_referer('nesta_export_bookings');
+            $export_query = "SELECT b.*".$join.$where_sql." ORDER BY b.created_at DESC";
+            $export_rows = $wpdb->get_results($params ? $wpdb->prepare($export_query,$params) : $export_query);
             nocache_headers();
             header('Content-Type: text/csv; charset=utf-8');
             header('Content-Disposition: attachment; filename=nesta-bookings-'.current_time('Y-m-d').'.csv');
             $output = fopen('php://output','w');
+            fwrite($output,"\xEF\xBB\xBF");
             fputcsv($output,['Reference','Customer name','Email','Phone','Space','Plan','Start date','End date','Amount (NGN)','Booking status','Payment status','Gateway','Created at']);
-            foreach ($rows as $row) {
+            foreach ($export_rows as $row) {
                 $values = [$row->booking_ref,$row->customer_name,$row->customer_email,$row->customer_phone,get_the_title($row->package_id),ucfirst($row->period),$row->start_date,$row->end_date,number_format(((int)$row->amount)/100,2,'.',''),$row->status,$row->payment_status,$row->gateway,$row->created_at];
                 $values = array_map(function($value){ $value=(string)$value; return preg_match('/^[=+@-]/',$value) ? "'".$value : $value; },$values);
                 fputcsv($output,$values);
@@ -1168,20 +1184,27 @@ final class Nesta_Workspace_Booking {
             exit;
         }
 
-        $base_url = admin_url('admin.php');
-        $export_url = add_query_arg([
-            'page'=>'nesta-wsb-bookings','start_date'=>$start,'end_date'=>$end,
-            'status'=>$status,'payment_status'=>$payment_status,'nesta_export'=>'1'
-        ],$base_url);
-        $export_url = wp_nonce_url($export_url,'nesta_export_bookings');
-        echo '<div class="wrap nesta-admin-wrap"><h1>Bookings</h1><p>Filter reservations by booking start date and payment status, then export the matching records as CSV.</p>';
-        echo '<div class="nesta-admin-panel"><form method="get" class="nesta-booking-filters"><input type="hidden" name="page" value="nesta-wsb-bookings"><label>From <input type="date" name="start_date" value="'.esc_attr($start).'"></label><label>To <input type="date" name="end_date" value="'.esc_attr($end).'"></label><label>Booking status <select name="status"><option value="">All statuses</option>';
+        $filter_args = ['page'=>'nesta-wsb-bookings','start_date'=>$start_date,'end_date'=>$end_date,'status'=>$status,'payment_status'=>$payment_status,'s'=>$search];
+        $export_url = wp_nonce_url(add_query_arg(array_merge($filter_args,['nesta_export'=>'1']),admin_url('admin.php')),'nesta_export_bookings');
+        $pagination_base = add_query_arg(array_merge($filter_args,['paged'=>'%#%']),admin_url('admin.php'));
+        echo '<div class="wrap nesta-admin-wrap nesta-bookings-admin"><h1>Workspace Bookings</h1><p class="nesta-admin-intro">Search and manage reservations, check payment confirmation, review booking dates and export filtered records.</p>';
+        echo '<div class="nesta-booking-stat-cards"><div><span>Total reservations</span><strong>'.esc_html(number_format_i18n((int)$stats->total)).'</strong></div><div><span>Paid bookings</span><strong>'.esc_html(number_format_i18n((int)$stats->paid)).'</strong></div><div><span>Awaiting payment</span><strong>'.esc_html(number_format_i18n((int)$stats->awaiting)).'</strong></div></div>';
+        echo '<div class="nesta-admin-panel"><h2>Find a booking</h2><p class="description">Search by booking reference, customer name, email, phone number or workspace name. Combine search with date and status filters.</p><form method="get" class="nesta-booking-filters"><input type="hidden" name="page" value="nesta-wsb-bookings"><label class="nesta-booking-search">Search bookings<input type="search" name="s" value="'.esc_attr($search).'" placeholder="e.g. NSTA-…, customer email or Hub Day Pass"></label><label>Start date from<input type="date" name="start_date" value="'.esc_attr($start_date).'"></label><label>Start date to<input type="date" name="end_date" value="'.esc_attr($end_date).'"></label><label>Booking status<select name="status"><option value="">All statuses</option>';
         foreach ($allowed_statuses as $option) echo '<option value="'.esc_attr($option).'" '.selected($status,$option,false).'>'.esc_html(ucwords(str_replace('_',' ',$option))).'</option>';
-        echo '</select></label><label>Payment <select name="payment_status"><option value="">All payments</option><option value="paid" '.selected($payment_status,'paid',false).'>Paid</option><option value="unpaid" '.selected($payment_status,'unpaid',false).'>Unpaid</option></select></label><button class="button button-primary" type="submit">Apply filters</button><a class="button" href="'.esc_url(admin_url('admin.php?page=nesta-wsb-bookings')).'">Reset</a><a class="button nesta-export-button" href="'.esc_url($export_url).'">Export CSV</a></form></div>';
-        echo '<p><strong>'.esc_html(count($rows)).'</strong> booking(s) found.</p><div class="nesta-bookings-table-wrap"><table class="widefat striped"><thead><tr><th>Reference</th><th>Customer</th><th>Package</th><th>Plan</th><th>Dates</th><th>Amount</th><th>Booking status</th><th>Payment</th></tr></thead><tbody>';
-        foreach($rows as $r) echo '<tr><td><strong>'.esc_html($r->booking_ref).'</strong></td><td>'.esc_html($r->customer_name).'<br><small>'.esc_html($r->customer_email).'</small><br><small>'.esc_html($r->customer_phone).'</small></td><td>'.esc_html(get_the_title($r->package_id)).'</td><td>'.esc_html(ucfirst($r->period)).'</td><td>'.esc_html($r->start_date).' – '.esc_html($r->end_date).'</td><td>₦'.esc_html(number_format_i18n($r->amount/100)).'</td><td>'.esc_html(ucwords(str_replace('_',' ',$r->status))).'</td><td>'.esc_html(ucfirst($r->payment_status)).($r->gateway?' · '.esc_html(ucfirst($r->gateway)):'').'</td></tr>';
-        if(!$rows) echo '<tr><td colspan="8">No bookings match these filters.</td></tr>';
-        echo '</tbody></table></div></div>';
+        echo '</select></label><label>Payment status<select name="payment_status"><option value="">All payments</option><option value="paid" '.selected($payment_status,'paid',false).'>Paid</option><option value="unpaid" '.selected($payment_status,'unpaid',false).'>Unpaid</option></select></label><button class="button button-primary" type="submit">Search bookings</button><a class="button" href="'.esc_url(admin_url('admin.php?page=nesta-wsb-bookings')).'">Clear filters</a><a class="button nesta-export-button" href="'.esc_url($export_url).'">Export results (CSV)</a></form></div>';
+        echo '<div class="nesta-bookings-results-head"><strong>'.esc_html(number_format_i18n($total)).' booking(s) found</strong><span>Showing '.esc_html($total ? ($offset+1) : 0).'–'.esc_html(min($offset+$per_page,$total)).' of '.esc_html($total).'</span></div>';
+        echo '<div class="nesta-bookings-table-wrap"><table class="widefat striped"><thead><tr><th>Booking reference</th><th>Customer</th><th>Workspace</th><th>Plan</th><th>Booking dates</th><th>Amount paid / due</th><th>Booking status</th><th>Payment status</th></tr></thead><tbody>';
+        foreach ($rows as $r) {
+            $booking_status = ucwords(str_replace('_',' ',$r->status));
+            $payment_label = ucfirst($r->payment_status);
+            $status_class = $r->status==='confirmed' ? 'is-confirmed' : ($r->status==='expired' ? 'is-expired' : 'is-pending');
+            $payment_class = $r->payment_status==='paid' ? 'is-paid' : 'is-unpaid';
+            echo '<tr><td><strong>'.esc_html($r->booking_ref).'</strong><br><small>Created '.esc_html(mysql2date('M j, Y · g:i a',$r->created_at)).'</small></td><td><strong>'.esc_html($r->customer_name).'</strong><br><a href="mailto:'.esc_attr($r->customer_email).'">'.esc_html($r->customer_email).'</a><br><small>'.esc_html($r->customer_phone).'</small></td><td>'.esc_html(get_the_title($r->package_id) ?: 'Deleted workspace').'</td><td>'.esc_html(ucfirst($r->period)).($r->duration>1?' · '.esc_html($r->duration).' units':'').'</td><td>'.esc_html($r->start_date).' – '.esc_html($r->end_date).'</td><td><strong>₦'.esc_html(number_format_i18n($r->amount/100)).'</strong></td><td><span class="nesta-admin-status '.esc_attr($status_class).'">'.esc_html($booking_status).'</span></td><td><span class="nesta-admin-status '.esc_attr($payment_class).'">'.esc_html($payment_label).'</span>'.($r->gateway?'<br><small>'.esc_html(ucfirst($r->gateway)).'</small>':'').'</td></tr>';
+        }
+        if (!$rows) echo '<tr><td colspan="8">No bookings match these filters. Try clearing a filter or changing your search.</td></tr>';
+        echo '</tbody></table></div>';
+        if ($pages>1) echo '<div class="tablenav"><div class="tablenav-pages">'.paginate_links(['base'=>$pagination_base,'format'=>'','current'=>$paged,'total'=>$pages,'prev_text'=>'‹ Previous','next_text'=>'Next ›']).'</div></div>';
+        echo '</div>';
     }
 
     public function admin_holidays() {
