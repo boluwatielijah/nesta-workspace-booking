@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.4.4
+ * Version: 0.4.5
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.4.4';
+    const VERSION = '0.4.5';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -403,7 +403,7 @@ final class Nesta_Workspace_Booking {
             if($audience) { echo '<div class="nesta-audience-tags">'; foreach($audience as $label) echo '<span>'.esc_html($label).'</span>'; echo '</div>'; }
             if($hours) echo '<div class="nesta-card-hours"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'.esc_html($hours).'</div>';
             if($prices) { $starting=(float)min($prices); echo '<div class="nesta-card-starting-price"><span>Plans from</span><strong>₦'.esc_html(number_format_i18n($starting)).'</strong></div>'; }
-            echo '<a class="nesta-button" href="'.esc_url(get_permalink($id)).'">Explore space <span aria-hidden="true">→</span></a></div></article>';
+            echo '<a class="nesta-button" href="'.esc_url(get_permalink($id)).'">Explore space <svg class="nesta-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M7 7h10v10"/></svg></a></div></article>';
         }
         echo '</div>'; wp_reset_postdata(); return ob_get_clean();
     }
@@ -455,7 +455,7 @@ final class Nesta_Workspace_Booking {
               <span class="nesta-eyebrow">FIND YOUR PLACE AT THE ASSEMBLY</span>
               <h1><?php echo esc_html(get_the_title($package_id)); ?></h1>
               <?php if (has_excerpt($package_id)): ?><p class="nesta-detail-tagline"><?php echo esc_html(get_the_excerpt($package_id)); ?></p><?php endif; ?>
-              <button type="button" class="nesta-button nesta-open-booking">Book Space <span aria-hidden="true">→</span></button>
+              <button type="button" class="nesta-button nesta-open-booking">Book Space <svg class="nesta-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M7 7h10v10"/></svg></button>
             </div>
             <?php if ($image_ids): ?>
               <div class="nesta-package-gallery" aria-label="<?php echo esc_attr(get_the_title($package_id)); ?> photo gallery">
@@ -465,23 +465,6 @@ final class Nesta_Workspace_Booking {
           </header>
           <div class="nesta-package-detail">
             <main class="nesta-detail-main">
-              <section class="nesta-detail-section nesta-plans-section">
-                <span class="nesta-eyebrow">FLEXIBLE WAYS TO WORK</span>
-                <h2>Select Plan</h2>
-                <p>Find your fit. Select a plan tailored to how you work—and where you're headed.</p>
-                <div class="nesta-plan-grid">
-                  <?php foreach ($prices as $period=>$price): ?>
-                    <button type="button" class="nesta-plan-option" data-period="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>">
-                      <span><?php echo esc_html($plan_titles[$period] ?? ucfirst($period).' Plan'); ?></span>
-                      <p class="nesta-plan-description"><?php echo esc_html($plan_descriptions[$period] ?? 'Choose the booking duration that suits your plans.'); ?></p>
-                      <strong>₦<?php echo esc_html(number_format_i18n((float)$price)); ?></strong>
-                      <small><?php echo esc_html($this->period_label($period)); ?></small>
-                      <span class="nesta-select-plan">Select plan <span aria-hidden="true">→</span></span>
-                    </button>
-                  <?php endforeach; ?>
-                </div>
-                <button type="button" class="nesta-button nesta-open-booking nesta-detail-book-trigger">Book Space <span aria-hidden="true">→</span></button>
-              </section>
               <section class="nesta-detail-section">
                 <span class="nesta-eyebrow">A PLACE TO DO YOUR BEST WORK</span>
                 <h2>About the space</h2>
