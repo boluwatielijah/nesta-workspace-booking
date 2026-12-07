@@ -17,7 +17,6 @@
   const iso = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
   // Use selected calendar units, not approximate 30-day months.
   const bookingUnits = (period, duration) => {
-    if (period === 'hour') return 0;
     return Math.max(1, Math.min(12, Number.parseInt(duration || '1', 10) || 1));
   };
 
