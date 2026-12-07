@@ -47,6 +47,7 @@
     let appliedCoupon = '';
     let pendingPaymentReference = '';
     let pendingAccessCode = '';
+    let paymentPolling = false;
 
     const summary = (selector, value) => { const node = form.querySelector(selector); if (node) node.textContent = value; };
     const calculate = () => {
@@ -246,7 +247,9 @@
     };
 
     const pollPayment = async (reference, attempt) => {
+      if (attempt === 0) { if (paymentPolling) return; paymentPolling = true; }
       if (attempt >= 24) {
+        paymentPolling = false;
         if (message) message.textContent = 'Payment is still being confirmed. Use Check payment status to safely verify the same transaction. Do not create a second booking if your bank has already debited you.';
         submit.disabled = false;
         submit.textContent = 'Check payment status';
@@ -254,8 +257,9 @@
       }
       try {
         const complete = await verifyPayment(reference);
-        if (complete) return;
+        if (complete) { paymentPolling = false; return; }
       } catch (error) {
+        paymentPolling = false;
         if (message) message.textContent = error.message;
         submit.disabled = false;
         submit.textContent = 'Check payment status';
