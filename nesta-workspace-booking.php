@@ -875,7 +875,7 @@ final class Nesta_Workspace_Booking {
         if (!$bytes) return false;
         $size = @getimagesizefromstring($bytes);
         if (!$size || empty($size[0]) || empty($size[1])) return false;
-        return ['data'=>$bytes,'width'=>(int)$size[0],'height'=>(int)$size[1]];
+        return ['data'=>$bytes,'width'=>(int)$size[0],'height'=>(int)$size[1],'channels'=>(int)($size['channels'] ?? 3)];
     }
 
     private function receipt_qr_image($verification_url) {
@@ -968,7 +968,10 @@ final class Nesta_Workspace_Booking {
             $object_id = 7 + $index;
             $xobject_resources .= '/'.$image['name'].' '.$object_id.' 0 R ';
             $data = $image['image']['data'];
-            $image_objects[] = $object_id." 0 obj << /Type /XObject /Subtype /Image /Width ".$image['image']['width']." /Height ".$image['image']['height']." /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ".strlen($data)." >> stream\n".$data."\nendstream endobj\n";
+            // QR encoders and image editors may produce grayscale JPEGs. Declaring
+            // those as DeviceRGB can make PDF viewers omit the image completely.
+            $color_space = ((int)($image['image']['channels'] ?? 3) === 1) ? '/DeviceGray' : '/DeviceRGB';
+            $image_objects[] = $object_id." 0 obj << /Type /XObject /Subtype /Image /Width ".$image['image']['width']." /Height ".$image['image']['height']." /ColorSpace ".$color_space." /BitsPerComponent 8 /Filter /DCTDecode /Length ".strlen($data)." >> stream\n".$data."\nendstream endobj\n";
         }
         $page_resources = "/Font << /F1 4 0 R /F2 5 0 R >>";
         if ($xobject_resources) $page_resources .= " /XObject << ".$xobject_resources.">>";
