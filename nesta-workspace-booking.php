@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.5.6
+ * Version: 0.5.7
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.5.6';
+    const VERSION = '0.5.7';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -1108,15 +1108,21 @@ final class Nesta_Workspace_Booking {
         $end = sanitize_text_field(wp_unslash($_GET['end_date'] ?? ''));
         $status = sanitize_key(wp_unslash($_GET['status'] ?? ''));
         $payment_status = sanitize_key(wp_unslash($_GET['payment_status'] ?? ''));
+        $search = sanitize_text_field(wp_unslash($_GET['s'] ?? ''));
         $where = []; $params = [];
-        if ($this->valid_date($start)) { $where[] = 'start_date >= %s'; $params[] = $start; }
-        if ($this->valid_date($end)) { $where[] = 'start_date <= %s'; $params[] = $end; }
+        if ($this->valid_date($start)) { $where[] = 'b.start_date >= %s'; $params[] = $start; }
+        if ($this->valid_date($end)) { $where[] = 'b.start_date <= %s'; $params[] = $end; }
         $allowed_statuses = ['pending_payment','confirmed','expired','payment_initialization_failed'];
-        if (in_array($status,$allowed_statuses,true)) { $where[] = 'status = %s'; $params[] = $status; }
-        if (in_array($payment_status,['paid','unpaid'],true)) { $where[] = 'payment_status = %s'; $params[] = $payment_status; }
-        $sql = "SELECT * FROM {$wpdb->prefix}nesta_bookings";
+        if (in_array($status,$allowed_statuses,true)) { $where[] = 'b.status = %s'; $params[] = $status; }
+        if (in_array($payment_status,['paid','unpaid'],true)) { $where[] = 'b.payment_status = %s'; $params[] = $payment_status; }
+        if ($search !== '') {
+            $like = '%'.$wpdb->esc_like($search).'%';
+            $where[] = '(b.booking_ref LIKE %s OR b.customer_name LIKE %s OR b.customer_email LIKE %s OR b.customer_phone LIKE %s OR package.post_title LIKE %s)';
+            array_push($params,$like,$like,$like,$like,$like);
+        }
+        $sql = "SELECT b.* FROM {$wpdb->prefix}nesta_bookings b LEFT JOIN {$wpdb->posts} package ON package.ID=b.package_id";
         if ($where) $sql .= ' WHERE '.implode(' AND ',$where);
-        $sql .= ' ORDER BY created_at DESC';
+        $sql .= ' ORDER BY b.created_at DESC';
         $query = $params ? $wpdb->prepare($sql,$params) : $sql;
         $rows = $wpdb->get_results($query);
         nocache_headers();
