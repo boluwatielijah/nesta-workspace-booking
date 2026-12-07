@@ -835,9 +835,9 @@ final class Nesta_Workspace_Booking {
             return str_replace(['\\','(',')'],['\\\\','\\(','\\)'],$ascii);
         };
         $text = function($x,$y,$font,$size,$value,$color='0.16 0.18 0.14') use ($pdf_text) {
-            return "BT\\n/".$font." ".$size." Tf\\n".$color." rg\\n".$x." ".$y." Td\\n(".$pdf_text($value).") Tj\\nET\\n";
+            return "BT\n/".$font." ".$size." Tf\n".$color." rg\n".$x." ".$y." Td\n(".$pdf_text($value).") Tj\nET\n";
         };
-        $line = function($y) { return "0.89 0.90 0.86 RG\\n0.7 w\\n48 ".$y." m\\n547 ".$y." l\\nS\\n"; };
+        $line = function($y) { return "0.89 0.90 0.86 RG\n0.7 w\n48 ".$y." m\n547 ".$y." l\nS\n"; };
 
         $images = [];
         $logo_id = absint(get_theme_mod('custom_logo'));
@@ -850,8 +850,8 @@ final class Nesta_Workspace_Booking {
         $qr_image = $this->receipt_qr_image($verification_url);
         if ($qr_image) $images[] = ['name'=>'ImQR','image'=>$qr_image,'x'=>470,'y'=>64,'w'=>76,'h'=>76];
 
-        $stream = "q\\n1 1 1 rg\\n0 735 595 107 re\\nf\\nQ\\n";
-        $stream .= "q\\n0.32 0.35 0.23 rg\\n48 735 499 5 re\\nf\\nQ\\n";
+        $stream = "q\n1 1 1 rg\n0 735 595 107 re\nf\nQ\n";
+        $stream .= "q\n0.32 0.35 0.23 rg\n48 735 499 5 re\nf\nQ\n";
         $stream .= $text(390,795,'F2',10,'BOOKING PAYMENT RECEIPT','0.32 0.35 0.23');
         if (!$logo_id || !$images || ($images[0]['name'] ?? '') !== 'ImLogo') {
             $stream .= $text(48,790,'F2',23,'NESTA WORKSPACE','0.16 0.18 0.14');
@@ -877,7 +877,7 @@ final class Nesta_Workspace_Booking {
             $stream .= $line($y-13);
             $y -= 37;
         }
-        $stream .= "q\\n0.95 0.96 0.93 rg\\n48 230 499 62 re\\nf\\nQ\\n";
+        $stream .= "q\n0.95 0.96 0.93 rg\n48 230 499 62 re\nf\nQ\n";
         $stream .= $text(66,269,'F1',10,'TOTAL PAID','0.39 0.42 0.35');
         $stream .= $text(66,246,'F2',19,'NGN '.$receipt['amount'],'0.32 0.35 0.23');
         $stream .= $text(48,175,'F1',10,'Payment status: PAID','0.14 0.48 0.27');
@@ -886,7 +886,7 @@ final class Nesta_Workspace_Booking {
         if (!$qr_image) $stream .= $text(48,88,'F1',7,'Verification URL: '.$verification_url,'0.35 0.38 0.31');
         $stream .= $text(48,72,'F1',8,'Keep this receipt for your records. For assistance, contact the Nesta Workspace team.','0.48 0.50 0.45');
         foreach ($images as $image) {
-            $stream .= "q\\n".$image['w']." 0 0 ".$image['h']." ".$image['x']." ".$image['y']." cm /".$image['name']." Do\\nQ\\n";
+            $stream .= "q\n".$image['w']." 0 0 ".$image['h']." ".$image['x']." ".$image['y']." cm /".$image['name']." Do\nQ\n";
         }
         if ($qr_image) $stream .= $text(458,48,'F1',7,'SCAN TO VERIFY','0.39 0.42 0.35');
 
@@ -896,27 +896,27 @@ final class Nesta_Workspace_Booking {
             $object_id = 7 + $index;
             $xobject_resources .= '/'.$image['name'].' '.$object_id.' 0 R ';
             $data = $image['image']['data'];
-            $image_objects[] = $object_id." 0 obj << /Type /XObject /Subtype /Image /Width ".$image['image']['width']." /Height ".$image['image']['height']." /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ".strlen($data)." >> stream\\n".$data."\\nendstream endobj\\n";
+            $image_objects[] = $object_id." 0 obj << /Type /XObject /Subtype /Image /Width ".$image['image']['width']." /Height ".$image['image']['height']." /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ".strlen($data)." >> stream\n".$data."\nendstream endobj\n";
         }
         $page_resources = "/Font << /F1 4 0 R /F2 5 0 R >>";
         if ($xobject_resources) $page_resources .= " /XObject << ".$xobject_resources.">>";
         $objects = [
-            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\\n",
-            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\\n",
-            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << ".$page_resources." >> /Contents 6 0 R >> endobj\\n",
-            "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\\n",
-            "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj\\n",
-            "6 0 obj << /Length ".strlen($stream)." >> stream\\n".$stream."endstream endobj\\n"
+            "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
+            "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
+            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << ".$page_resources." >> /Contents 6 0 R >> endobj\n",
+            "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
+            "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj\n",
+            "6 0 obj << /Length ".strlen($stream)." >> stream\n".$stream."endstream endobj\n"
         ];
         $objects = array_merge($objects,$image_objects);
-        $pdf = "%PDF-1.4\\n";
+        $pdf = "%PDF-1.4\n";
         $offsets = [0];
         foreach ($objects as $object) { $offsets[] = strlen($pdf); $pdf .= $object; }
         $xref = strlen($pdf);
         $size = count($objects) + 1;
-        $pdf .= "xref\\n0 ".$size."\\n0000000000 65535 f \\n";
-        for ($i=1; $i<$size; $i++) $pdf .= sprintf("%010d 00000 n \\n",$offsets[$i]);
-        $pdf .= "trailer << /Size ".$size." /Root 1 0 R >>\\nstartxref\\n".$xref."\\n%%EOF";
+        $pdf .= "xref\n0 ".$size."\n0000000000 65535 f \n";
+        for ($i=1; $i<$size; $i++) $pdf .= sprintf("%010d 00000 n \n",$offsets[$i]);
+        $pdf .= "trailer << /Size ".$size." /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF";
         return $pdf;
     }
 
