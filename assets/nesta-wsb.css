@@ -217,3 +217,16 @@ body.single-nesta_package .page-title-bar,
 body.single-nesta_package .breadcrumb-area,
 body.single-nesta_package .breadcrumb-wrapper,
 body.single-nesta_package .entry-header{display:none!important}
+
+body.post-type-archive-nesta_package .page-title-area,
+body.post-type-archive-nesta_package .page-title-section,
+body.post-type-archive-nesta_package .page-title-wrapper,
+body.post-type-archive-nesta_package .page-title-container,
+body.post-type-archive-nesta_package .breadcrumbs,
+body.post-type-archive-nesta_package .breadcrumb,
+body.single-nesta_package .page-title-area,
+body.single-nesta_package .page-title-section,
+body.single-nesta_package .page-title-wrapper,
+body.single-nesta_package .page-title-container,
+body.single-nesta_package .breadcrumbs,
+body.single-nesta_package .breadcrumb{display:none!important}
