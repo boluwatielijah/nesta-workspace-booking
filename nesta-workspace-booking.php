@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.5.7
+ * Version: 0.5.8
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.5.7';
+    const VERSION = '0.5.8';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -466,26 +466,27 @@ final class Nesta_Workspace_Booking {
             </div>
           </header>
 
+          <?php if ($image_ids): ?>
+            <section class="nesta-space-gallery" aria-label="<?php echo esc_attr(get_the_title($package_id)); ?> photos">
+              <div class="nesta-space-gallery-main">
+                <?php echo wp_get_attachment_image($image_ids[0], 'full', false, ['loading'=>'eager','fetchpriority'=>'high','decoding'=>'async','alt'=>esc_attr(get_the_title($package_id).' workspace'),'sizes'=>'(max-width: 767px) 100vw, 1240px']); ?>
+              </div>
+              <?php if (count($image_ids) > 1): ?><div class="nesta-space-gallery-thumbs"><?php foreach (array_slice($image_ids,1) as $thumb_id) echo wp_get_attachment_image($thumb_id,'medium_large',false,['loading'=>'lazy','decoding'=>'async','alt'=>esc_attr(get_the_title($package_id).' workspace view')]); ?></div><?php endif; ?>
+            </section>
+          <?php endif; ?>
+
           <div class="nesta-package-detail">
             <main class="nesta-detail-main">
               <section class="nesta-detail-section nesta-space-overview-section">
-                <div class="nesta-space-overview">
-                  <?php if ($image_ids): ?>
-                    <div class="nesta-space-overview-media">
-                      <?php echo wp_get_attachment_image($image_ids[0], 'large', false, ['loading'=>'lazy','alt'=>esc_attr(get_the_title($package_id).' workspace')]); ?>
-                      <?php if (count($image_ids) > 1): ?><div class="nesta-space-overview-thumbs"><?php foreach (array_slice($image_ids,1) as $thumb_id) echo wp_get_attachment_image($thumb_id,'medium',false,['loading'=>'lazy','alt'=>esc_attr(get_the_title($package_id).' workspace view')]); ?></div><?php endif; ?>
-                    </div>
-                  <?php endif; ?>
-                  <div class="nesta-space-overview-copy">
-                    <h2>About the space</h2>
-                    <div class="nesta-detail-copy"><?php echo apply_filters('the_content', get_post_field('post_content', $package_id)); ?></div>
-                    <ul class="nesta-space-facts">
-                      <?php if ($capacity > 0): ?><li><span>Capacity</span><strong><?php echo esc_html($capacity); ?> people</strong></li><?php endif; ?>
-                      <?php if ($available !== '' && (int)$available >= 0): ?><li><span>Available spaces</span><strong><?php echo esc_html($available); ?></strong></li><?php endif; ?>
-                      <?php if ($hours): ?><li><span>Operating hours</span><strong><?php echo esc_html($hours); ?></strong></li><?php endif; ?>
-                    </ul>
-                    <?php if ($closed_days): ?><p class="nesta-closed-days-note"><?php echo esc_html(implode(', ', array_filter(array_map(function($day) use ($closed_labels) { return $closed_labels[$day] ?? ''; }, $closed_days)))); ?> are excluded from all bookings.</p><?php endif; ?>
-                  </div>
+                <div class="nesta-space-overview-copy">
+                  <h2>About the space</h2>
+                  <div class="nesta-detail-copy"><?php echo apply_filters('the_content', get_post_field('post_content', $package_id)); ?></div>
+                  <ul class="nesta-space-facts">
+                    <?php if ($capacity > 0): ?><li><span>Capacity</span><strong><?php echo esc_html($capacity); ?> people</strong></li><?php endif; ?>
+                    <?php if ($available !== '' && (int)$available >= 0): ?><li><span>Available spaces</span><strong><?php echo esc_html($available); ?></strong></li><?php endif; ?>
+                    <?php if ($hours): ?><li><span>Operating hours</span><strong><?php echo esc_html($hours); ?></strong></li><?php endif; ?>
+                  </ul>
+                  <?php if ($closed_days): ?><p class="nesta-closed-days-note"><?php echo esc_html(implode(', ', array_filter(array_map(function($day) use ($closed_labels) { return $closed_labels[$day] ?? ''; }, $closed_days)))); ?> are excluded from all bookings.</p><?php endif; ?>
                 </div>
               </section>
 
@@ -548,6 +549,14 @@ final class Nesta_Workspace_Booking {
                 </form>
                 <div class="nesta-receipt-modal" hidden aria-hidden="true">
                   <div class="nesta-receipt-backdrop"></div>
+                  <div class="nesta-payment-processing" hidden role="status" aria-live="polite">
+                    <span class="nesta-processing-spinner" aria-hidden="true"></span>
+                    <p class="nesta-processing-eyebrow">PAYMENT RECEIVED</p>
+                    <h2>Confirming your booking</h2>
+                    <p class="nesta-processing-message">We're securely verifying your payment with Paystack. Please keep this window open.</p>
+                    <div class="nesta-processing-progress"><span></span></div>
+                    <small>This usually takes a few seconds. Please don't pay again.</small>
+                  </div>
                   <div class="nesta-receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="nesta-receipt-title">
                     <button type="button" class="nesta-receipt-close" aria-label="Close receipt">×</button>
                     <div class="nesta-receipt" hidden>
