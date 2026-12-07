@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.6.0
+ * Version: 0.6.1
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.6.0';
+    const VERSION = '0.6.1';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -370,7 +370,7 @@ final class Nesta_Workspace_Booking {
         $s = $this->settings();
         $css = ':root{--nesta-primary:'.esc_attr($s['primary_color']).';--nesta-accent:'.esc_attr($s['accent_color']).';--nesta-text:'.esc_attr($s['text_color']).';--nesta-card-bg:'.esc_attr($s['card_bg']).';--nesta-radius:'.absint($s['card_radius']).'px;--nesta-shadow:'.esc_attr($s['card_shadow']).';--nesta-font:'.esc_attr($s['font_family']).'}';
         wp_add_inline_style('nesta-wsb', $css);
-        wp_localize_script('nesta-wsb','NestaWSB',['restUrl'=>esc_url_raw(rest_url('nesta-wsb/v1/')),'nonce'=>wp_create_nonce('wp_rest'),'termsUrl'=>esc_url_raw($s['terms_url']),'paystackEnabled'=>!empty($s['paystack_enabled']) && !empty($s['paystack_public']) && !empty($s['paystack_secret']),'paystackPublicKey'=>sanitize_text_field($s['paystack_public'])]);
+        wp_localize_script('nesta-wsb','NestaWSB',['restUrl'=>esc_url_raw(rest_url('nesta-wsb/v1/')),'nonce'=>wp_create_nonce('wp_rest'),'termsUrl'=>esc_url_raw($s['terms_url']),'businessOpen'=>($s['business_open'] ?: '08:00'),'businessClose'=>($s['business_close'] ?: '18:00'),'paystackEnabled'=>!empty($s['paystack_enabled']) && !empty($s['paystack_public']) && !empty($s['paystack_secret']),'paystackPublicKey'=>sanitize_text_field($s['paystack_public'])]);
     }
 
     public function packages_shortcode($atts) {
@@ -509,7 +509,7 @@ final class Nesta_Workspace_Booking {
               <section class="nesta-detail-section nesta-inline-booking-section" id="nesta-booking">
                 <div class="nesta-booking-sidebar-head"><h2>Select Date</h2>
                 <p>Pick your moment. Choose the date that fits your rhythm.</p></div>
-                <form class="nesta-booking-form nesta-detail-booking-form" data-package="<?php echo esc_attr($package_id); ?>">
+                <form class="nesta-booking-form nesta-detail-booking-form" data-package="<?php echo esc_attr($package_id); ?>" data-business-open="<?php echo esc_attr($settings['business_open'] ?: '08:00'); ?>" data-business-close="<?php echo esc_attr($settings['business_close'] ?: '18:00'); ?>">
                   <div class="nesta-field nesta-plan-select-field">
                     <label for="nesta_plan">Plan</label>
                     <select id="nesta_plan" name="period" required>
@@ -644,6 +644,10 @@ final class Nesta_Workspace_Booking {
             if ($start !== $end) return new WP_Error('invalid_hour_date','Hourly bookings must be for a single date.',['status'=>400]);
             $start_time = sanitize_text_field($data['start_time'] ?? ''); $end_time = sanitize_text_field($data['end_time'] ?? '');
             if (!$this->valid_time($start_time) || !$this->valid_time($end_time) || $end_time <= $start_time) return new WP_Error('invalid_time','Please choose a valid start and end time.',['status'=>400]);
+            $business_hours = $this->settings();
+            $opening_time = sanitize_text_field($business_hours['business_open'] ?? '08:00') ?: '08:00';
+            $closing_time = sanitize_text_field($business_hours['business_close'] ?? '18:00') ?: '18:00';
+            if ($start_time < $opening_time || $end_time > $closing_time) return new WP_Error('outside_business_hours','Hourly bookings are only available between '.date('g:i A',strtotime($opening_time)).' and '.date('g:i A',strtotime($closing_time)).'. Please choose a time within our operating hours.',['status'=>400]);
             $hours = (strtotime($end_time) - strtotime($start_time)) / 3600;
             if ($hours <= 0 || $hours > 12) return new WP_Error('invalid_duration','Hourly bookings must be between 1 and 12 hours.',['status'=>400]);
             $units = (int)ceil($hours);
