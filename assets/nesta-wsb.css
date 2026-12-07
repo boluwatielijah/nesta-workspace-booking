@@ -365,3 +365,56 @@ body.single-nesta_package .breadcrumb{display:none!important}
  .nesta-package-page-shell .nesta-customer-checkout-fields>*{grid-column:1/-1!important}
  .nesta-package-page-shell .nesta-receipt{padding:18px}
 }
+
+
+/* 0.5.1 — dedicated page sidebar, checkout modal and responsive hero */
+.nesta-package-page-shell{font-size:16px;background:#f8f9f5}
+.nesta-package-page-shell .nesta-package-page-hero{
+  max-width:none;width:100%;padding:clamp(34px,5vw,72px) max(20px,calc((100% - 1240px)/2)) 44px;
+  background:linear-gradient(120deg,#f1f3eb 0%,#f8f1eb 100%);
+}
+.nesta-package-page-shell .nesta-package-detail-hero-copy h1{font-size:clamp(3rem,6vw,5.6rem);line-height:.98}
+.nesta-package-page-shell .nesta-package-gallery{border-radius:22px;overflow:hidden;box-shadow:0 18px 48px rgba(35,39,22,.13)}
+.nesta-package-page-shell .nesta-package-detail{max-width:1280px;grid-template-columns:minmax(0,1fr) minmax(320px,390px);gap:clamp(28px,4vw,58px);align-items:start}
+.nesta-package-page-shell .nesta-detail-main{min-width:0}
+.nesta-package-page-shell .nesta-booking-sidebar{position:sticky;top:26px;align-self:start;background:#fff;border:1px solid #e4e8dc;border-radius:20px;box-shadow:0 14px 42px rgba(35,39,22,.09);overflow:hidden}
+.nesta-package-page-shell .nesta-inline-booking-section{max-width:none;margin:0;padding:0;border:0}
+.nesta-package-page-shell .nesta-booking-sidebar-head{padding:24px 25px 18px;background:linear-gradient(135deg,#eff2e8,#faf1eb)}
+.nesta-package-page-shell .nesta-booking-sidebar-head h2{font-size:1.65rem;margin:0 0 7px}
+.nesta-package-page-shell .nesta-booking-sidebar-head p{font-size:15px;line-height:1.6;margin:0}
+.nesta-package-page-shell .nesta-detail-booking-form{display:grid;grid-template-columns:1fr;padding:22px;gap:16px;border:0;border-radius:0;box-shadow:none}
+.nesta-package-page-shell .nesta-detail-booking-form>*{grid-column:1/-1}
+.nesta-package-page-shell .nesta-plans-section{display:block!important}
+.nesta-package-page-shell .nesta-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.nesta-package-page-shell .nesta-plan-option{min-height:205px}
+.nesta-package-page-shell .nesta-open-checkout{width:100%;margin:0}
+.nesta-package-page-shell .nesta-checkout-modal[hidden]{display:none!important}
+.nesta-package-page-shell .nesta-checkout-modal{position:fixed;inset:0;z-index:1000000;display:flex;align-items:center;justify-content:center;padding:22px}
+.nesta-package-page-shell .nesta-checkout-backdrop{position:absolute;inset:0;background:rgba(20,25,16,.68);backdrop-filter:blur(6px)}
+.nesta-package-page-shell .nesta-checkout-panel{position:relative;z-index:1;width:min(100%,600px);max-height:min(90vh,850px);overflow:auto;padding:34px;background:#fff;border-radius:22px;box-shadow:0 30px 100px rgba(0,0,0,.28)}
+.nesta-package-page-shell .nesta-checkout-close{position:absolute;right:18px;top:16px;width:40px;height:40px;border:0;border-radius:50%;background:#f0f2eb;color:#35392c;font-size:27px;line-height:1;cursor:pointer}
+.nesta-package-page-shell .nesta-checkout-heading{padding:0 40px 20px 0}
+.nesta-package-page-shell .nesta-checkout-heading>span{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--nesta-accent)}
+.nesta-package-page-shell .nesta-checkout-heading h2{font-size:clamp(24px,4vw,32px);line-height:1.15;color:var(--nesta-primary);margin:8px 0}
+.nesta-package-page-shell .nesta-checkout-heading p{font-size:15px;line-height:1.6;color:#6b7062;margin:0}
+.nesta-package-page-shell .nesta-customer-checkout-fields{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:0;padding:20px 0;border:0;border-top:1px solid #e7e9e2;border-radius:0;background:#fff}
+.nesta-package-page-shell .nesta-customer-checkout-fields>.nesta-payment-field{grid-column:1/-1}
+.nesta-package-page-shell .nesta-pay-submit{width:100%;margin:0}
+.nesta-package-page-shell .nesta-checkout-modal .nesta-booking-message{margin-top:12px}
+.nesta-package-page-shell .nesta-checkout-modal .nesta-secure-note{margin-top:10px}
+.nesta-package-page-shell .nesta-receipt{max-width:760px;margin:30px auto}
+body.nesta-checkout-open{overflow:hidden}
+@media(max-width:900px){
+ .nesta-package-page-shell .nesta-package-detail{grid-template-columns:minmax(0,1fr) minmax(290px,340px);gap:24px}
+}
+@media(max-width:767px){
+ .nesta-package-page-shell .nesta-package-page-hero{padding:24px 16px 28px;gap:18px}
+ .nesta-package-page-shell .nesta-package-detail{display:flex;flex-direction:column;padding:22px 16px 38px;gap:22px}
+ .nesta-package-page-shell .nesta-booking-sidebar{position:static;width:100%;order:2}
+ .nesta-package-page-shell .nesta-plan-grid{grid-template-columns:1fr}
+ .nesta-package-page-shell .nesta-plan-option{min-height:0}
+ .nesta-package-page-shell .nesta-checkout-modal{padding:0;align-items:flex-end}
+ .nesta-package-page-shell .nesta-checkout-panel{width:100%;max-height:94vh;padding:28px 20px 26px;border-radius:22px 22px 0 0}
+ .nesta-package-page-shell .nesta-customer-checkout-fields{grid-template-columns:1fr}
+ .nesta-package-page-shell .nesta-customer-checkout-fields>*{grid-column:1/-1}
+}
