@@ -783,47 +783,64 @@ final class Nesta_Workspace_Booking {
     }
 
     private function build_receipt_pdf($receipt) {
-        $lines = [
-            'NESTA WORKSPACE',
-            'BOOKING PAYMENT RECEIPT',
-            ' ',
-            'Booking reference: '.$receipt['reference'],
-            'Customer: '.$receipt['customer_name'],
-            'Email: '.$receipt['customer_email'],
-            'Space: '.$receipt['package'],
-            'Plan: '.$receipt['plan'],
-            'Start date: '.$receipt['start_date'],
-            'End date: '.$receipt['end_date'],
-            'Payment method: Paystack',
-            'Payment status: PAID',
-            'Amount paid: NGN '.$receipt['amount'],
-            ' ',
-            'Thank you for booking with Nesta Workspace.'
-        ];
-        $stream = "BT\n/F1 20 Tf\n50 790 Td\n";
-        foreach ($lines as $index=>$line) {
-            if ($index===1) $stream .= "/F1 11 Tf\n0 -30 Td\n";
-            elseif ($index>1) $stream .= "0 -25 Td\n";
-            $ascii = function_exists('iconv') ? iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$line) : $line;
-            $ascii = $ascii === false ? $line : $ascii;
+        $pdf_text = function($value) {
+            $value = (string)$value;
+            $ascii = function_exists('iconv') ? iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$value) : $value;
+            $ascii = $ascii === false ? $value : $ascii;
             $ascii = preg_replace('/[^\x20-\x7E]/','',$ascii);
-            $ascii = str_replace(['\\','(',')'],['\\\\','\\(','\\)'],$ascii);
-            $stream .= '('.$ascii.") Tj\n";
+            return str_replace(['\\','(',')'],['\\\\','\\(','\\)'],$ascii);
+        };
+        $text = function($x,$y,$font,$size,$value,$color='0.16 0.18 0.14') use ($pdf_text) {
+            return "BT\n/".$font." ".$size." Tf\n".$color." rg\n".$x." ".$y." Td\n(".$pdf_text($value).") Tj\nET\n";
+        };
+        $line = function($y) { return "0.89 0.90 0.86 RG\n0.7 w\n48 ".$y." m\n547 ".$y." l\nS\n"; };
+
+        $stream = "q\n0.32 0.35 0.23 rg\n0 735 595 107 re\nf\nQ\n";
+        $stream .= $text(48,790,'F2',23,'NESTA WORKSPACE','1 1 1');
+        $stream .= $text(48,766,'F1',10,'BOOKING PAYMENT RECEIPT','1 1 1');
+        $stream .= $text(48,700,'F2',18,'Booking confirmed');
+        $stream .= $text(48,679,'F1',10,'Your payment has been verified and this reservation is confirmed.','0.39 0.42 0.35');
+
+        $rows = [
+            ['Booking reference',$receipt['reference']],
+            ['Customer',$receipt['customer_name']],
+            ['Email address',$receipt['customer_email']],
+            ['Space',$receipt['package']],
+            ['Plan',$receipt['plan']],
+            ['Start date',$receipt['start_date']],
+            ['End date',$receipt['end_date']],
+            ['Payment method','Paystack'],
+            ['Transaction ID',$receipt['transaction_id'] ?: 'Verified by Paystack']
+        ];
+        $y = 630;
+        foreach ($rows as $row) {
+            $stream .= $text(48,$y,'F1',10,$row[0],'0.43 0.46 0.40');
+            $stream .= $text(220,$y,'F2',10,$row[1]);
+            $stream .= $line($y-13);
+            $y -= 37;
         }
-        $stream .= "ET";
+        $stream .= "q\n0.95 0.96 0.93 rg\n48 230 499 62 re\nf\nQ\n";
+        $stream .= $text(66,269,'F1',10,'TOTAL PAID','0.39 0.42 0.35');
+        $stream .= $text(66,246,'F2',19,'NGN '.$receipt['amount'],'0.32 0.35 0.23');
+        $stream .= $text(48,175,'F1',10,'Payment status: PAID','0.14 0.48 0.27');
+        $stream .= $text(48,145,'F1',10,'Thank you for choosing Nesta Workspace.','0.39 0.42 0.35');
+        $stream .= $text(48,72,'F1',8,'Keep this receipt for your records. For assistance, contact the Nesta Workspace team.','0.48 0.50 0.45');
+
         $objects = [
             "1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n",
             "2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n",
-            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj\n",
+            "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >> endobj\n",
             "4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n",
-            "5 0 obj << /Length ".strlen($stream)." >> stream\n".$stream."\nendstream endobj\n"
+            "5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> endobj\n",
+            "6 0 obj << /Length ".strlen($stream)." >> stream\n".$stream."endstream endobj\n"
         ];
-        $pdf = "%PDF-1.4\n"; $offsets=[0];
-        foreach($objects as $object){$offsets[]=strlen($pdf);$pdf.=$object;}
+        $pdf = "%PDF-1.4\n";
+        $offsets = [0];
+        foreach ($objects as $object) { $offsets[] = strlen($pdf); $pdf .= $object; }
         $xref = strlen($pdf);
-        $pdf .= "xref\n0 6\n0000000000 65535 f \n";
-        for($i=1;$i<=5;$i++) $pdf .= sprintf("%010d 00000 n \n",$offsets[$i]);
-        $pdf .= "trailer << /Size 6 /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF";
+        $pdf .= "xref\n0 7\n0000000000 65535 f \n";
+        for ($i=1; $i<=6; $i++) $pdf .= sprintf("%010d 00000 n \n",$offsets[$i]);
+        $pdf .= "trailer << /Size 7 /Root 1 0 R >>\nstartxref\n".$xref."\n%%EOF";
         return $pdf;
     }
 
