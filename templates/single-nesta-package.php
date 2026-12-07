@@ -1,8 +1,8 @@
 <?php
 if (!defined('ABSPATH')) exit;
-get_header();
 wp_enqueue_style('nesta-wsb');
 wp_enqueue_script('nesta-wsb');
+get_header();
 while (have_posts()) : the_post();
     echo do_shortcode('[nesta_package_detail]');
 endwhile;
