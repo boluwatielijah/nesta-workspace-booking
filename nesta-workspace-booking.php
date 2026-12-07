@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.4.6
+ * Version: 0.4.7
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.4.6';
+    const VERSION = '0.4.7';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -486,8 +486,8 @@ final class Nesta_Workspace_Booking {
               <form class="nesta-booking-form nesta-detail-booking-form" data-package="<?php echo esc_attr($package_id); ?>">
                 <div class="nesta-field"><label for="nesta_plan">Select plan</label><select id="nesta_plan" name="period" required><option value="">Please select a plan</option><?php foreach ($prices as $period=>$price): ?><option value="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>"><?php echo esc_html($plan_titles[$period] ?? ucfirst($period).' Plan'); ?> — ₦<?php echo esc_html(number_format_i18n((float)$price)); ?></option><?php endforeach; ?></select></div>
                 <div class="nesta-field"><label for="nesta_start_date">Select date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small>Pick your moment. Choose the date that fits your rhythm.</small><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
-                <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" required><small class="nesta-duration-label">1 day</small></div>
-                <div class="nesta-field nesta-hour-fields" hidden><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time"></div>
+                <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" required><small class="nesta-duration-label">1 day</small></div>
+                <div class="nesta-field nesta-hour-fields" hidden><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"><label for="nesta_end_time">Automatically calculated end time</label><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true"><small>Your end time updates automatically when you change the start time or number of hours.</small></div>
                 <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
                 <div class="nesta-coupon"><label for="nesta_coupon_code">Got a coupon?</label><div class="nesta-coupon-row"><input id="nesta_coupon_code" type="text" name="coupon_code" placeholder="Enter coupon code"><button type="button" class="nesta-coupon-apply">Apply</button></div><small class="nesta-coupon-message" aria-live="polite"></small></div>
                 <div class="nesta-summary"><h3>Booking Summary</h3><dl><div><dt>Space</dt><dd><?php echo esc_html(get_the_title($package_id)); ?></dd></div><div><dt>Plan</dt><dd data-summary-plan>Please select a plan</dd></div><div><dt>Start Date</dt><dd data-summary-start>--</dd></div><div><dt>End Date</dt><dd data-summary-end>--</dd></div><div class="nesta-discount-row" hidden><dt>Discount</dt><dd data-summary-discount>₦0</dd></div><div class="nesta-summary-total"><dt>Total</dt><dd data-summary-total>₦0</dd></div></dl></div>
