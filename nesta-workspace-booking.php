@@ -141,7 +141,7 @@ final class Nesta_Workspace_Booking {
     private function defaults() { return [
         'primary_color' => '#52593a', 'accent_color' => '#eb6d57', 'text_color' => '#25271f', 'card_bg' => '#ffffff',
         'font_family' => 'inherit', 'card_radius' => '16', 'card_shadow' => '0 8px 28px rgba(25,30,15,.09)',
-        'currency' => 'NGN', 'timezone' => 'Africa/Lagos', 'business_open' => '09:00', 'business_close' => '17:00',
+        'currency' => 'NGN', 'timezone' => 'Africa/Lagos', 'business_open' => '08:00', 'business_close' => '18:00',
         'terms_url' => '', 'holiday_auto_close' => 1, 'holiday_auto_generate' => 1,
         'paystack_enabled' => 0, 'paystack_test' => 1, 'paystack_public' => '', 'paystack_secret' => '',
         'flutterwave_enabled' => 0, 'flutterwave_test' => 1, 'flutterwave_public' => '', 'flutterwave_secret' => '',
@@ -180,7 +180,7 @@ final class Nesta_Workspace_Booking {
         $featured = get_post_meta($post->ID, '_nesta_featured', true);
         $capacity = get_post_meta($post->ID, '_nesta_capacity', true);
         $available = get_post_meta($post->ID, '_nesta_available_spaces', true);
-        $hours = get_post_meta($post->ID, '_nesta_operating_hours', true) ?: '9:00 AM – 5:00 PM';
+        $hours = get_post_meta($post->ID, '_nesta_operating_hours', true) ?: '8:00 AM – 6:00 PM';
         $closed_days = (array) get_post_meta($post->ID, '_nesta_closed_days', true);
         echo '<p class="description">Add a short summary in the Excerpt field, full space details in the main editor, and prices below. These details appear on the dedicated package page.</p><table class="form-table">';
         foreach (['hour'=>'Hourly price (₦)','day'=>'Daily price (₦)','week'=>'Weekly price (₦)','month'=>'Monthly price (₦)'] as $key=>$label) {
@@ -289,7 +289,7 @@ final class Nesta_Workspace_Booking {
     private function formatted_default_hours() {
         $s = $this->settings();
         $open = strtotime($s['business_open']); $close = strtotime($s['business_close']);
-        return ($open ? date_i18n('g:i A',$open) : '9:00 AM') . ' – ' . ($close ? date_i18n('g:i A',$close) : '5:00 PM');
+        return ($open ? date_i18n('g:i A',$open) : '8:00 AM') . ' – ' . ($close ? date_i18n('g:i A',$close) : '6:00 PM');
     }
 
     public function admin_menu() {
@@ -388,6 +388,7 @@ final class Nesta_Workspace_Booking {
         $image_ids = array_slice(array_values(array_unique(array_map('absint',$image_ids))),0,3);
         $capacity = (int)get_post_meta($package_id,'_nesta_capacity',true);
         $available = get_post_meta($package_id,'_nesta_available_spaces',true);
+        if ($available === '') $available = $capacity;
         $hours = get_post_meta($package_id,'_nesta_operating_hours',true) ?: $this->formatted_default_hours();
         $closed_days = array_map('intval',(array)get_post_meta($package_id,'_nesta_closed_days',true));
         $terms = $this->settings()['terms_url'];
@@ -616,10 +617,11 @@ final class Nesta_Workspace_Booking {
             if (wp_remote_retrieve_response_code($initialise)>=300 || empty($initialise_body['status']) || empty($initialise_body['data']['access_code'])) {
                 return new WP_Error('payment_initialisation_failed',sanitize_text_field($initialise_body['message'] ?? 'Paystack could not prepare checkout. Please try again.'),['status'=>502]);
             }
-            $wpdb->insert($wpdb->prefix.'nesta_payments',[
+            $payment_saved = $wpdb->insert($wpdb->prefix.'nesta_payments',[
                 'booking_id'=>$booking_id,'gateway'=>'paystack','transaction_ref'=>$ref,
                 'amount'=>(int)round($total*100),'status'=>'initiated','raw_response'=>wp_json_encode($initialise_body),'created_at'=>$now
             ]);
+            if (!$payment_saved) return new WP_Error('payment_record_failed','We could not save the payment session. Please contact Nesta before trying again.',['status'=>500]);
             return rest_ensure_response([
                 'booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),
                 'payment'=>['gateway'=>'paystack','reference'=>$ref,'access_code'=>sanitize_text_field($initialise_body['data']['access_code']),'amount'=>(int)round($total*100)],
@@ -996,7 +998,7 @@ final class Nesta_Workspace_Booking {
         foreach($fields as $k=>$label) echo '<tr><th>'.esc_html($label).'</th><td><input type="color" name="'.self::OPTION.'['.$k.']" value="'.esc_attr($s[$k]).'"></td></tr>';
         echo '<tr><th>Font family</th><td><input class="regular-text" name="'.self::OPTION.'[font_family]" value="'.esc_attr($s['font_family']).'"><p class="description">Use <code>inherit</code> to follow your active theme and Elementor global typography.</p></td></tr><tr><th>Card radius</th><td><input type="number" min="0" max="64" name="'.self::OPTION.'[card_radius]" value="'.esc_attr($s['card_radius']).'"> px</td></tr><tr><th>Card shadow</th><td><input class="large-text" name="'.self::OPTION.'[card_shadow]" value="'.esc_attr($s['card_shadow']).'"></td></tr><tr><th>Terms and conditions URL</th><td><input type="url" class="regular-text" name="'.self::OPTION.'[terms_url]" value="'.esc_attr($s['terms_url']).'" placeholder="https://nestaworkspace.com/terms/"></td></tr></table></div>';
         echo '<div class="nesta-admin-panel"><h2>Business hours & holidays</h2><table class="form-table"><tr><th>Default opening time</th><td><input type="time" name="'.self::OPTION.'[business_open]" value="'.esc_attr($s['business_open']).'"></td></tr><tr><th>Default closing time</th><td><input type="time" name="'.self::OPTION.'[business_close]" value="'.esc_attr($s['business_close']).'"></td></tr><tr><th>Automatically generate recurring holidays</th><td><label><input type="checkbox" name="'.self::OPTION.'[holiday_auto_generate]" value="1" '.checked($s['holiday_auto_generate'],1,false).'> Generate current and next year’s recurring dates automatically</label></td></tr><tr><th>Close on generated holidays by default</th><td><label><input type="checkbox" name="'.self::OPTION.'[holiday_auto_close]" value="1" '.checked($s['holiday_auto_close'],1,false).'> Mark automatically generated dates as closed (you can reopen any date in Business Calendar)</label></td></tr></table></div>';
-        echo '<div class="nesta-admin-panel"><h2>Payment gateway credentials</h2><p class="description">Credentials are stored server-side. Payment collection remains disabled until each gateway integration has been completed and tested.</p><table class="form-table">';
+        echo '<div class="nesta-admin-panel"><h2>Payment gateway credentials</h2><p class="description">Paystack checkout, server-side verification and receipt emails are supported. Start with your Paystack test keys. Keep the secret key private. Flutterwave and Remita settings are reserved for a later integration.</p><p><strong>Paystack webhook URL:</strong> <code>'.esc_html(rest_url('nesta-wsb/v1/payments/webhook')).'</code></p><table class="form-table">';
         $gateway_fields=['paystack_enabled'=>'Enable Paystack','paystack_test'=>'Paystack test mode','paystack_public'=>'Paystack public key','paystack_secret'=>'Paystack secret key','flutterwave_enabled'=>'Enable Flutterwave','flutterwave_test'=>'Flutterwave test mode','flutterwave_public'=>'Flutterwave public key','flutterwave_secret'=>'Flutterwave secret key','remita_enabled'=>'Enable Remita','remita_test'=>'Remita test mode','remita_merchant_id'=>'Remita merchant ID','remita_service_type_id'=>'Remita service type ID','remita_api_key'=>'Remita API key'];
         foreach($gateway_fields as $k=>$label) { $type=(strpos($k,'enabled')!==false||strpos($k,'test')!==false)?'checkbox':((strpos($k,'secret')!==false||strpos($k,'api_key')!==false)?'password':'text'); echo '<tr><th>'.esc_html($label).'</th><td><input type="'.esc_attr($type).'" name="'.self::OPTION.'['.$k.']" value="'.($type==='checkbox'?'1':esc_attr($s[$k])).'" '.($type==='checkbox' && $s[$k]?'checked':'').' '.($type==='text'?'class="regular-text"':'').'></td></tr>'; }
         echo '</table></div>'; submit_button('Save booking settings'); echo '</form></div>';
