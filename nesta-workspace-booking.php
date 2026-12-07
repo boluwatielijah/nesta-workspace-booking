@@ -519,7 +519,7 @@ final class Nesta_Workspace_Booking {
                       <?php endforeach; ?>
                     </select>
                   </div>
-                  <div class="nesta-field"><label for="nesta_start_date">Date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small>Please select a plan</small><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
+                  <div class="nesta-field"><label for="nesta_start_date">Date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
                   <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" required><small class="nesta-duration-label">1 day</small></div>
                   <div class="nesta-field nesta-hour-fields" hidden><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true"><small>Based on your selected start time and duration.</small></div>
                   <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
