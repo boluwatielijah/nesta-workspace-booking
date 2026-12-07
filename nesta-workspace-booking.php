@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.4.7
+ * Version: 0.4.8
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.4.7';
+    const VERSION = '0.4.8';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -819,9 +819,15 @@ final class Nesta_Workspace_Booking {
         if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) return false;
         $body = wp_remote_retrieve_body($response);
         if (!$body) return false;
-        $tmp = wp_tempnam('nesta-receipt-qr.png');
+        // wp_tempnam() is not guaranteed to be loaded on front-end REST requests.
+        // Use PHP's built-in temporary-file API, which is available without admin includes.
+        $tmp = function_exists('get_temp_dir') ? tempnam(get_temp_dir(), 'nesta-qr-') : tempnam(sys_get_temp_dir(), 'nesta-qr-');
         if (!$tmp) return false;
-        file_put_contents($tmp, $body);
+        $written = file_put_contents($tmp, $body, LOCK_EX);
+        if ($written === false || $written !== strlen($body)) {
+            @unlink($tmp);
+            return false;
+        }
         $image = $this->receipt_jpeg_image($tmp);
         @unlink($tmp);
         return $image;
