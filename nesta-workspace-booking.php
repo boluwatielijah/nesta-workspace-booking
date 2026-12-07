@@ -273,6 +273,7 @@ final class Nesta_Workspace_Booking {
                 $audience = ['Remote Professionals','Long-term Solo Builders','Regular Creators']; $capacity = 4;
             }
             if ($audience && !metadata_exists('post',$id,'_nesta_audience')) update_post_meta($id,'_nesta_audience',$audience);
+            if (strpos($title,'hot desk') !== false && !metadata_exists('post',$id,'_nesta_prices')) update_post_meta($id,'_nesta_prices',['day'=>3000,'week'=>16000,'month'=>48000]);
             if ($capacity && !metadata_exists('post',$id,'_nesta_capacity')) update_post_meta($id,'_nesta_capacity',$capacity);
             if ($capacity && !metadata_exists('post',$id,'_nesta_available_spaces')) update_post_meta($id,'_nesta_available_spaces',$capacity);
             if ($capacity && !metadata_exists('post',$id,'_nesta_operating_hours')) update_post_meta($id,'_nesta_operating_hours','8:00 AM – 6:00 PM');
@@ -419,6 +420,7 @@ final class Nesta_Workspace_Booking {
         $live_keys_match = strpos((string)$settings['paystack_public'],'pk_live_')===0 && strpos((string)$settings['paystack_secret'],'sk_live_')===0;
         $paystack_ready = !empty($settings['paystack_enabled']) && ((!empty($settings['paystack_test']) && $test_keys_match) || (empty($settings['paystack_test']) && $live_keys_match));
         $closed_labels = [0=>'Sundays',1=>'Mondays',2=>'Tuesdays',3=>'Wednesdays',4=>'Thursdays',5=>'Fridays',6=>'Saturdays'];
+        $plan_titles = ['hour'=>'Hourly Plan','day'=>'Daily Plan','week'=>'Weekly Plan','month'=>'Monthly Plan'];
         ob_start(); ?>
         <div class="nesta-package-page-shell">
           <header class="nesta-package-page-hero">
@@ -444,7 +446,7 @@ final class Nesta_Workspace_Booking {
                 <div class="nesta-plan-grid">
                   <?php foreach ($prices as $period=>$price): ?>
                     <button type="button" class="nesta-plan-option" data-period="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>">
-                      <span><?php echo esc_html(ucfirst($period)); ?> Plan</span>
+                      <span><?php echo esc_html($plan_titles[$period] ?? ucfirst($period).' Plan'); ?></span>
                       <strong>₦<?php echo esc_html(number_format_i18n((float)$price)); ?></strong>
                       <small><?php echo esc_html($this->period_label($period)); ?></small>
                       <span class="nesta-select-plan">Select plan <span aria-hidden="true">→</span></span>
@@ -472,8 +474,8 @@ final class Nesta_Workspace_Booking {
               <button type="button" class="nesta-modal-close" aria-label="Close booking" data-nesta-close>×</button>
               <div class="nesta-booking-sidebar-head"><span class="nesta-eyebrow">RESERVE YOUR SPACE</span><h2 id="nesta-booking-modal-title">Complete your booking</h2><p>Choose your plan and dates, then review your booking securely.</p></div>
               <form class="nesta-booking-form nesta-detail-booking-form" data-package="<?php echo esc_attr($package_id); ?>">
-                <div class="nesta-field"><label for="nesta_plan">Select plan</label><select id="nesta_plan" name="period" required><option value="">Please select a plan</option><?php foreach ($prices as $period=>$price): ?><option value="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>"><?php echo esc_html(ucfirst($period)); ?> — ₦<?php echo esc_html(number_format_i18n((float)$price)); ?></option><?php endforeach; ?></select></div>
-                <div class="nesta-field"><label for="nesta_start_date">Select date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small>Choose the date you would like your booking to begin.</small><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
+                <div class="nesta-field"><label for="nesta_plan">Select plan</label><select id="nesta_plan" name="period" required><option value="">Please select a plan</option><?php foreach ($prices as $period=>$price): ?><option value="<?php echo esc_attr($period); ?>" data-price="<?php echo esc_attr((float)$price); ?>"><?php echo esc_html($plan_titles[$period] ?? ucfirst($period).' Plan'); ?> — ₦<?php echo esc_html(number_format_i18n((float)$price)); ?></option><?php endforeach; ?></select></div>
+                <div class="nesta-field"><label for="nesta_start_date">Select date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small>Pick your moment. Choose the date that fits your rhythm.</small><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
                 <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" required><small class="nesta-duration-label">1 day</small></div>
                 <div class="nesta-field nesta-hour-fields" hidden><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time"></div>
                 <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
@@ -486,7 +488,7 @@ final class Nesta_Workspace_Booking {
                   <?php if ($paystack_ready): ?><select id="nesta_payment_gateway" name="payment_gateway" required><option value="paystack">Paystack <?php echo !empty($settings['paystack_test']) ? '(Test mode)' : ''; ?></option></select><?php else: ?><p class="nesta-payment-unavailable">Online payment is not configured yet. Please contact Nesta to complete your reservation.</p><?php endif; ?>
                 </div>
                 <label class="nesta-terms"><input type="checkbox" name="accept_terms" value="1" required> <span>I agree to the <?php if ($terms): ?><a href="<?php echo esc_url($terms); ?>" target="_blank" rel="noopener">Terms and Conditions</a><?php else: ?>Terms and Conditions<?php endif; ?>.</span></label>
-                <button class="nesta-button nesta-booking-submit" type="submit"><?php echo $paystack_ready ? 'Continue to payment' : 'Submit booking request'; ?></button>
+                <button class="nesta-button nesta-booking-submit" type="submit"><?php echo $paystack_ready ? 'Complete Booking' : 'Submit booking request'; ?></button>
                 <div class="nesta-booking-message" role="status" aria-live="polite"></div>
                 <p class="nesta-secure-note">Your reservation is confirmed only after payment has been verified.</p>
               </form>
