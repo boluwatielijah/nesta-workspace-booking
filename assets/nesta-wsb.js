@@ -376,6 +376,8 @@
             });
               }
         } catch (error) {
+          hidePaymentProcessing();
+          if (receiptModal) { receiptModal.hidden = true; receiptModal.setAttribute('aria-hidden', 'true'); document.body.classList.remove('nesta-receipt-open'); }
           if (message) message.textContent = error.message;
         } finally {
           if ((!receiptPanel || receiptPanel.hidden) && (!checkoutModal || !checkoutModal.hidden)) {
