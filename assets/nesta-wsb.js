@@ -208,18 +208,17 @@
         downloadButton.disabled = true;
         downloadButton.textContent = 'Preparing PDF…';
         try {
-          const response = await fetch(NestaWSB.restUrl + 'receipts/' + encodeURIComponent(reference), { headers: { 'Accept': 'application/pdf' }, cache: 'no-store' });
-          if (!response.ok) {
-            let detail = 'Could not prepare the receipt.';
-            try { const error = await response.json(); detail = error.message || detail; } catch (ignore) {}
-            throw new Error(detail);
-          }
-          const pdfBlob = await response.blob();
-          if (!pdfBlob.size || pdfBlob.type !== 'application/pdf') throw new Error('The receipt service did not return a valid PDF. Please try again.');
+          const response = await fetch(NestaWSB.restUrl + 'receipts/' + encodeURIComponent(reference), { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+          const result = await response.json();
+          if (!response.ok || !result.content) throw new Error(result.message || 'Could not prepare the receipt.');
+          const binary = atob(result.content);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          const pdfBlob = new Blob([bytes], { type: 'application/pdf' });
           const url = URL.createObjectURL(pdfBlob);
           const anchor = document.createElement('a');
           anchor.href = url;
-          anchor.download = 'nesta-receipt-' + reference + '.pdf';
+          anchor.download = result.filename || 'nesta-booking-receipt.pdf';
           document.body.appendChild(anchor);
           anchor.click();
           anchor.remove();
