@@ -7,3 +7,40 @@
 .nesta-bookings-table-wrap{width:100%;overflow-x:auto}
 .nesta-bookings-table-wrap table{min-width:900px}
 @media(max-width:782px){.nesta-booking-filters{align-items:stretch;flex-direction:column}.nesta-booking-filters label,.nesta-booking-filters input,.nesta-booking-filters select{width:100%}}
+
+
+/* 0.5.6 booking management workspace */
+.nesta-bookings-admin{max-width:1440px}
+.nesta-booking-stat-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:22px 0}
+.nesta-booking-stat-cards>div{padding:20px 22px;background:#fff;border:1px solid #e4e7df;border-radius:12px;box-shadow:0 3px 14px rgba(25,30,15,.04)}
+.nesta-booking-stat-cards span{display:block;color:#6c7165;font-size:13px}
+.nesta-booking-stat-cards strong{display:block;margin-top:7px;color:#52593a;font-size:29px;line-height:1.2}
+.nesta-bookings-admin .nesta-admin-panel h2{margin-bottom:7px}
+.nesta-bookings-admin .nesta-booking-filters{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+.nesta-bookings-admin .nesta-booking-filters label{display:grid;gap:6px;min-width:145px}
+.nesta-bookings-admin .nesta-booking-filters .nesta-booking-search{flex:1 1 300px;min-width:260px}
+.nesta-bookings-admin .nesta-booking-filters input,.nesta-bookings-admin .nesta-booking-filters select{width:100%;min-height:39px;padding:6px 10px;border:1px solid #d7dbcf;border-radius:7px;background:#fff}
+.nesta-bookings-admin .nesta-booking-filters .button{min-height:39px;display:inline-flex;align-items:center;justify-content:center}
+.nesta-bookings-results-head{display:flex;justify-content:space-between;gap:14px;align-items:center;margin:24px 0 12px;color:#515747}
+.nesta-bookings-results-head span{font-size:12px;color:#777d70}
+.nesta-bookings-admin .nesta-bookings-table-wrap{width:100%;overflow-x:auto;background:#fff;border:1px solid #e4e7df;border-radius:10px}
+.nesta-bookings-admin .nesta-bookings-table-wrap table{min-width:1120px;border:0}
+.nesta-bookings-admin .nesta-bookings-table-wrap td{padding:13px 11px;line-height:1.55}
+.nesta-bookings-admin .nesta-bookings-table-wrap td small{color:#777d70}
+.nesta-admin-status{display:inline-flex;padding:5px 9px;border-radius:99px;font-size:11px;font-weight:750;white-space:nowrap}
+.nesta-admin-status.is-confirmed,.nesta-admin-status.is-paid{background:#eaf4ed;color:#267247}
+.nesta-admin-status.is-expired{background:#fff2e4;color:#98601c}
+.nesta-admin-status.is-pending,.nesta-admin-status.is-unpaid{background:#f2f2ec;color:#666d5b}
+.nesta-bookings-admin .tablenav{margin:18px 0}
+.nesta-bookings-admin .tablenav-pages{display:flex;justify-content:flex-end;gap:5px}
+.nesta-bookings-admin .page-numbers{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 9px;border:1px solid #dfe3d8;border-radius:6px;background:#fff;text-decoration:none}
+.nesta-bookings-admin .page-numbers.current{background:#52593a;border-color:#52593a;color:#fff}
+.nesta-receipt-modal .nesta-receipt-close{position:absolute;top:14px;right:14px;z-index:5;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:50%;background:#f0f1eb;color:#33392b;font-size:27px;line-height:1;cursor:pointer}
+.nesta-receipt-modal .nesta-receipt-close:hover{background:#e3e6dc}
+@media(max-width:782px){
+ .nesta-booking-stat-cards{grid-template-columns:1fr}
+ .nesta-bookings-admin .nesta-booking-filters{align-items:stretch;flex-direction:column}
+ .nesta-bookings-admin .nesta-booking-filters label,.nesta-bookings-admin .nesta-booking-filters input,.nesta-bookings-admin .nesta-booking-filters select{width:100%;min-width:0}
+ .nesta-bookings-results-head{align-items:flex-start;flex-direction:column}
+ .nesta-bookings-admin .tablenav-pages{justify-content:center;flex-wrap:wrap}
+}
