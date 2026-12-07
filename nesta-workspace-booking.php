@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.6.4
+ * Version: 0.6.5
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.6.4';
+    const VERSION = '0.6.5';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -1162,7 +1162,7 @@ final class Nesta_Workspace_Booking {
         $payment_status = sanitize_key(wp_unslash($_GET['payment_status'] ?? ''));
         $search = sanitize_text_field(wp_unslash($_GET['s'] ?? ''));
         $paged = max(1, absint($_GET['paged'] ?? 1));
-        $per_page = 25;
+        $per_page = 20;
         $allowed_statuses = ['pending_payment','confirmed','expired','payment_initialization_failed'];
         $where = []; $params = [];
         if ($this->valid_date($start_date)) { $where[] = 'b.start_date >= %s'; $params[] = $start_date; }
