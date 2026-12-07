@@ -701,3 +701,16 @@ body.nesta-receipt-open{overflow:hidden}
  .nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery .nesta-space-gallery-main{height:clamp(230px,65vw,340px);border-radius:14px}
  .nesta-package-page-shell .nesta-detail-main>.nesta-space-gallery .nesta-space-gallery-thumbs img{height:90px}
 }
+
+
+/* 0.6.2 — enforce hidden state and keep hourly controls readable */
+.nesta-package-page-shell .nesta-hour-fields[hidden],
+.nesta-package-page-shell .nesta-customer-checkout-fields[hidden],
+.nesta-package-page-shell .nesta-checkout-modal[hidden],
+.nesta-package-page-shell .nesta-receipt-modal[hidden] { display:none!important; }
+.nesta-package-page-shell .nesta-hour-fields:not([hidden]) {
+  display:grid!important;grid-template-columns:1fr 1fr;gap:10px 12px;
+}
+.nesta-package-page-shell .nesta-hour-fields:not([hidden]) label:first-child,
+.nesta-package-page-shell .nesta-hour-fields:not([hidden]) small { grid-column:1/-1; }
+.nesta-package-page-shell .nesta-hour-fields input[readonly] { background:#f3f5ef;color:#4b5142;cursor:not-allowed; }
