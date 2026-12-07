@@ -782,3 +782,44 @@ body.nesta-receipt-open{overflow:hidden}
   .nesta-package-page-shell .nesta-checkout-close{min-width:38px;padding:0 9px}
   .nesta-package-page-shell .nesta-checkout-close-label{font-size:11px}
 }
+
+
+/* 0.6.5 — keep the payment-confirmation dialog centered on every viewport */
+.nesta-package-page-shell .nesta-receipt-modal{
+  display:grid!important;
+  place-items:center!important;
+  align-items:center!important;
+  justify-items:center!important;
+  padding:clamp(16px,4vw,28px)!important;
+}
+.nesta-package-page-shell .nesta-receipt-modal .nesta-payment-processing{
+  position:relative;
+  inset:auto;
+  width:min(100%,480px);
+  max-width:480px;
+  max-height:calc(100dvh - 32px);
+  margin:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  align-self:center;
+  justify-self:center;
+  padding:clamp(26px,5vw,42px) clamp(20px,5vw,34px);
+  border-radius:22px;
+}
+@media(max-width:767px){
+  .nesta-package-page-shell .nesta-receipt-modal{
+    display:grid!important;
+    place-items:center!important;
+    align-items:center!important;
+    justify-items:center!important;
+    padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))!important;
+  }
+  .nesta-package-page-shell .nesta-receipt-modal .nesta-payment-processing{
+    width:100%;
+    max-width:460px;
+    max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 32px);
+    margin:auto;
+    padding:30px 22px 26px;
+    border-radius:20px;
+  }
+}
