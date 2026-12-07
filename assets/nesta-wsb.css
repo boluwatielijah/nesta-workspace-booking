@@ -664,3 +664,19 @@ body.nesta-receipt-open{overflow:hidden}
  .nesta-processing-spinner,.nesta-processing-progress span{animation:none}
  .nesta-processing-spinner{border-top-color:var(--nesta-primary)}
 }
+
+
+/* Keep booking controls in a clear desktop sidebar below the full-width space image. */
+.nesta-package-page-shell .nesta-package-detail{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);
+  align-items:start;gap:clamp(28px,4vw,64px);max-width:1240px;margin:0 auto
+}
+.nesta-package-page-shell .nesta-detail-main{min-width:0}
+.nesta-package-page-shell .nesta-booking-sidebar{position:sticky;top:24px;min-width:0}
+@media(max-width:900px){
+ .nesta-package-page-shell .nesta-package-detail{grid-template-columns:minmax(0,1fr);gap:18px}
+ .nesta-package-page-shell .nesta-booking-sidebar{position:static}
+}
+@media(max-width:767px){
+ .nesta-package-page-shell .nesta-package-detail{display:flex;flex-direction:column;gap:18px}
+}
