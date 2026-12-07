@@ -130,14 +130,43 @@
     if (end) end.addEventListener('change', () => { clearCoupon(); calculate(); });
     if (startTime) startTime.addEventListener('change', () => { clearCoupon(); calculate(); });
 
-    form.querySelectorAll('.nesta-plan-option').forEach(button => {
+    document.querySelectorAll('.nesta-package-page-shell .nesta-plan-option').forEach(button => {
+      if (button.dataset.nestaPlanBound === '1') return;
+      button.dataset.nestaPlanBound = '1';
       button.addEventListener('click', () => {
         if (!plan) return;
         plan.value = button.dataset.period;
         plan.dispatchEvent(new Event('change', { bubbles: true }));
-        form.querySelectorAll('.nesta-plan-option').forEach(item => item.classList.toggle('is-selected', item === button));
+        document.querySelectorAll('.nesta-package-page-shell .nesta-plan-option').forEach(item => item.classList.toggle('is-selected', item === button));
       });
     });
+
+    const checkoutModal = form.querySelector('.nesta-checkout-modal');
+    const openCheckout = form.querySelector('.nesta-open-checkout');
+    if (openCheckout && checkoutModal) {
+      openCheckout.addEventListener('click', async () => {
+        if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
+        if (!start || !start.value || !end || !end.value) { if (message) message.textContent = 'Please select your booking dates.'; return; }
+        const termsCheckbox = form.querySelector('[name="accept_terms"]');
+        if (termsCheckbox && !termsCheckbox.checked) { if (message) message.textContent = 'Please agree to the Terms and Conditions before continuing.'; termsCheckbox.focus(); return; }
+        defaultEndDate();
+        const available = await checkDateAvailability();
+        if (!available) { if (message) message.textContent = 'Please select an available start date.'; return; }
+        const customerFields = form.querySelector('.nesta-customer-checkout-fields');
+        if (customerFields) customerFields.querySelectorAll('[data-checkout-required]').forEach(field => { field.required = true; });
+        checkoutModal.hidden = false;
+        checkoutModal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('nesta-checkout-open');
+        if (message) message.textContent = '';
+        const first = checkoutModal.querySelector('input,select');
+        if (first) first.focus();
+      });
+      checkoutModal.querySelectorAll('[data-checkout-close]').forEach(node => node.addEventListener('click', () => {
+        checkoutModal.hidden = true;
+        checkoutModal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('nesta-checkout-open');
+      }));
+    }
 
     if (couponInput) couponInput.addEventListener('input', () => { if (appliedCoupon && couponInput.value.trim().toUpperCase() !== appliedCoupon) clearCoupon(); });
 
@@ -192,6 +221,8 @@
       const download = receiptPanel.querySelector('.nesta-download-receipt');
       if (download) download.dataset.reference = receipt.reference;
       form.hidden = true;
+      if (checkoutModal) { checkoutModal.hidden = true; checkoutModal.setAttribute('aria-hidden', 'true'); }
+      document.body.classList.remove('nesta-checkout-open');
       receiptPanel.hidden = false;
       if (message) message.textContent = '';
       if (modal) {
