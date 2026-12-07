@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.5.3
+ * Version: 0.5.4
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.5.3';
+    const VERSION = '0.5.4';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -473,23 +473,6 @@ final class Nesta_Workspace_Booking {
 
           <div class="nesta-package-detail">
             <main class="nesta-detail-main">
-              <section class="nesta-detail-section nesta-plans-section" id="nesta-select-plan">
-                <h2>Select Plan</h2>
-                <p>Find your fit. Select a plan tailored to how you work—and where you're headed.</p>
-                <div class="nesta-plan-grid">
-                  <?php foreach (['day','week','month','hour'] as $period):
-                    if (!isset($prices[$period]) || (float)$prices[$period] <= 0) continue; ?>
-                    <button type="button" class="nesta-plan-option<?php echo $period === $first_period ? ' is-selected' : ''; ?>" data-period="<?php echo esc_attr($period); ?>">
-                      <span><?php echo esc_html($plan_titles[$period]); ?></span>
-                      <p class="nesta-plan-description"><?php echo esc_html($plan_descriptions[$period]); ?></p>
-                      <strong>₦<?php echo esc_html(number_format_i18n((float)$prices[$period])); ?></strong>
-                      <small><?php echo esc_html($period === 'hour' ? 'Per hour' : ''); ?></small>
-                      <span class="nesta-select-plan">Select plan</span>
-                    </button>
-                  <?php endforeach; ?>
-                </div>
-              </section>
-
               <section class="nesta-detail-section">
                 <h2>About the space</h2>
                 <div class="nesta-detail-copy"><?php echo apply_filters('the_content', get_post_field('post_content', $package_id)); ?></div>
@@ -558,11 +541,18 @@ final class Nesta_Workspace_Booking {
                     </div>
                   </div>
                 </form>
-                <div class="nesta-receipt" hidden>
-                  <div class="nesta-receipt-success"><span aria-hidden="true">✓</span><h2>Booking confirmed</h2><p>Your payment has been verified. Your receipt has also been sent to your email address. Present the QR code on your PDF receipt at the front desk for verification.</p></div>
-                  <div class="nesta-receipt-details"></div>
-                  <button type="button" class="nesta-button nesta-download-receipt">Download receipt (PDF)</button>
-                  <a class="nesta-button nesta-book-another" href="<?php echo esc_url(get_post_type_archive_link('nesta_package')); ?>">Book another space</a>
+                <div class="nesta-receipt-modal" hidden aria-hidden="true">
+                  <div class="nesta-receipt-backdrop"></div>
+                  <div class="nesta-receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="nesta-receipt-title">
+                    <div class="nesta-receipt" hidden>
+                      <div class="nesta-receipt-success"><span aria-hidden="true">✓</span><h2 id="nesta-receipt-title">Booking confirmed</h2><p>Your payment has been verified. Your receipt has also been sent to your email address. Present the QR code on your PDF receipt at the front desk for verification.</p></div>
+                      <div class="nesta-receipt-details"></div>
+                      <div class="nesta-receipt-actions">
+                        <button type="button" class="nesta-button nesta-download-receipt">Download receipt (PDF)</button>
+                        <a class="nesta-button nesta-book-another" href="<?php echo esc_url(get_post_type_archive_link('nesta_package')); ?>">Book another space</a>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </section>
             </aside>
@@ -961,7 +951,7 @@ final class Nesta_Workspace_Booking {
         foreach ($images as $image) {
             $stream .= "q\n".$image['w']." 0 0 ".$image['h']." ".$image['x']." ".$image['y']." cm /".$image['name']." Do\nQ\n";
         }
-        if ($qr_image) $stream .= $text(458,48,'F1',7,'SCAN TO VERIFY','0.39 0.42 0.35');
+        if ($qr_image) $stream .= $text(482,48,'F1',7,'SCAN TO VERIFY','0.39 0.42 0.35');
 
         $xobject_resources = '';
         $image_objects = [];
@@ -1003,19 +993,36 @@ final class Nesta_Workspace_Booking {
             "SELECT booking_ref,package_id,start_date,end_date,amount,currency,status,payment_status FROM {$wpdb->prefix}nesta_bookings WHERE booking_ref=%s LIMIT 1",
             $reference
         ));
-        if (!$booking || $booking->payment_status !== 'paid' || $booking->status !== 'confirmed') {
-            return new WP_Error('receipt_not_verified','This booking does not have a verified successful payment.',['status'=>404]);
+        $verified = $booking && $booking->payment_status === 'paid' && $booking->status === 'confirmed';
+        $today = wp_date('Y-m-d');
+        $expired = $verified && $booking->end_date < $today;
+        $status = !$verified ? 'NOT VERIFIED' : ($expired ? 'EXPIRED' : 'VALID');
+        $space = $verified ? get_the_title((int)$booking->package_id) : '';
+        $start = $verified ? $booking->start_date : '';
+        $end = $verified ? $booking->end_date : '';
+        $amount = $verified ? number_format(((float)$booking->amount)/100,2,'.',',') : '';
+        $reference_display = $booking ? $booking->booking_ref : $reference;
+        $status_color = $status === 'VALID' ? '#23764b' : ($status === 'EXPIRED' ? '#9a6416' : '#a33c32');
+        $status_message = $status === 'VALID'
+            ? 'This booking has a verified payment and is valid for the dates shown below.'
+            : ($status === 'EXPIRED'
+                ? 'Payment was verified successfully, but the booking validity period has ended.'
+                : 'We could not verify this booking as a confirmed, paid reservation. Please contact Nesta Workspace.');
+        nocache_headers();
+        status_header(200);
+        header('Content-Type: text/html; charset=' . get_bloginfo('charset'));
+        header('X-Robots-Tag: noindex, nofollow', true);
+        $brand = esc_html(get_bloginfo('name') ?: 'Nesta Workspace');
+        echo '<!doctype html><html lang="' . esc_attr(get_bloginfo('language') ?: 'en') . '"><head><meta charset="' . esc_attr(get_bloginfo('charset')) . '"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Booking verification | ' . $brand . '</title><style>
+        *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:32px 18px;background:#f5f6f1;color:#25291f;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center}.verify-card{width:min(100%,560px);background:#fff;border:1px solid #e5e8df;border-radius:22px;padding:clamp(24px,5vw,42px);box-shadow:0 18px 55px rgba(35,39,22,.09)}.brand{font-size:13px;font-weight:800;letter-spacing:.12em;color:#525c40;text-transform:uppercase}.eyebrow{margin:30px 0 8px;color:#747a6d;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}h1{font-size:clamp(27px,6vw,36px);line-height:1.1;margin:0 0 16px;letter-spacing:-.04em}.status{display:inline-flex;padding:9px 14px;border-radius:99px;background:' . esc_attr($status_color) . '15;color:' . esc_attr($status_color) . ';font-size:12px;font-weight:800;letter-spacing:.08em}.message{font-size:14px;line-height:1.7;color:#606658;margin:18px 0 26px}.details{border-top:1px solid #eceee8}.details div{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid #eceee8;font-size:13px}.details span{color:#777d70}.details strong{text-align:right;overflow-wrap:anywhere}.foot{margin:24px 0 0;color:#858a80;font-size:11px;line-height:1.6}
+        </style></head><body><main class="verify-card"><div class="brand">' . $brand . '</div><p class="eyebrow">Secure booking verification</p><h1>Booking verification</h1><span class="status">' . esc_html($status) . '</span><p class="message">' . esc_html($status_message) . '</p><div class="details"><div><span>Booking reference</span><strong>' . esc_html($reference_display) . '</strong></div>';
+        if ($verified) {
+            echo '<div><span>Workspace</span><strong>' . esc_html($space) . '</strong></div><div><span>Start date</span><strong>' . esc_html($start) . '</strong></div><div><span>End date</span><strong>' . esc_html($end) . '</strong></div><div><span>Payment</span><strong>PAID · ' . esc_html($booking->currency) . ' ' . esc_html($amount) . '</strong></div>';
+        } else {
+            echo '<div><span>Payment status</span><strong>Not verified</strong></div>';
         }
-        return rest_ensure_response([
-            'verified'=>true,
-            'status'=>'PAID',
-            'reference'=>$booking->booking_ref,
-            'space'=>get_the_title((int)$booking->package_id),
-            'start_date'=>$booking->start_date,
-            'end_date'=>$booking->end_date,
-            'amount'=>number_format(((float)$booking->amount)/100,2,'.',''),
-            'currency'=>$booking->currency
-        ]);
+        echo '</div><p class="foot">This page displays booking verification details only. It does not expose customer contact information. For assistance, contact the Nesta Workspace team.</p></main></body></html>';
+        exit;
     }
 
     public function rest_download_receipt($request) {
