@@ -187,9 +187,15 @@
       hidePaymentProcessing();
       if (receiptModal) { receiptModal.hidden = true; receiptModal.setAttribute('aria-hidden', 'true'); document.body.classList.remove('nesta-receipt-open'); }
       setCheckoutOpen(true);
-      if (message) message.textContent = text || 'Your booking is still awaiting payment. You can try again or check the payment status.';
+      const feedbackText = text || 'Your booking is still awaiting payment. You can try again or check the payment status.';
+      const pendingFeedback = /still being confirmed|check the same transaction|awaiting confirmation/i.test(feedbackText);
+      form.querySelectorAll('.nesta-booking-message').forEach(node => {
+        node.textContent = feedbackText;
+        node.classList.remove('is-error','is-pending','is-success');
+        node.classList.add(pendingFeedback ? 'is-pending' : 'is-error');
+      });
       const payButton = form.querySelector('.nesta-pay-submit');
-      if (payButton) { payButton.disabled = false; payButton.textContent = pendingPaymentReference ? 'Check payment status' : 'Pay securely'; }
+      if (payButton) { payButton.disabled = false; payButton.textContent = pendingPaymentReference ? 'Check payment status' : 'Try payment again'; }
     };
     if (openCheckout && checkoutModal) {
       openCheckout.addEventListener('click', () => {
