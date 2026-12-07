@@ -542,7 +542,6 @@ final class Nesta_Workspace_Booking {
                     <div class="nesta-field nesta-payment-field"><label for="nesta_payment_gateway">Payment method</label>
                       <?php if ($paystack_ready): ?><select id="nesta_payment_gateway" name="payment_gateway" data-checkout-required><option value="paystack">Paystack <?php echo !empty($settings['paystack_test']) ? '(Test mode)' : ''; ?></option></select><?php else: ?><p class="nesta-payment-unavailable">Online payment is not configured yet. Please contact Nesta to complete your reservation.</p><?php endif; ?>
                     </div>
-                    <label class="nesta-terms nesta-checkout-terms"><input type="checkbox" name="checkout_terms_confirm" value="1" data-checkout-required> <span>I confirm my booking details and agree to proceed with payment.</span></label>
                   </div>
                   <button class="nesta-button nesta-booking-submit" type="submit">Complete Booking</button>
                   <div class="nesta-booking-message" role="status" aria-live="polite"></div>
