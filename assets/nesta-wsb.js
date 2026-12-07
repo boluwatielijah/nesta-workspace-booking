@@ -166,6 +166,8 @@
       document.body.classList.toggle('nesta-checkout-open', isOpen);
     };
     const reopenCheckoutForRetry = text => {
+      hidePaymentProcessing();
+      if (receiptModal) { receiptModal.hidden = true; receiptModal.setAttribute('aria-hidden', 'true'); document.body.classList.remove('nesta-receipt-open'); }
       setCheckoutOpen(true);
       if (message) message.textContent = text || 'Your booking is still awaiting payment. You can try again or check the payment status.';
       const payButton = form.querySelector('.nesta-pay-submit');
