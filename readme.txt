@@ -3,7 +3,7 @@ Contributors: nestaworkspace
 Tags: workspace, coworking, booking, reservations, elementor, holidays
 Requires at least: 6.2
 Requires PHP: 7.4
-Stable tag: 0.4.3
+Stable tag: 0.4.4
 License: GPLv2 or later
 
 A custom workspace package and booking foundation for Nesta Workspace.
@@ -54,6 +54,9 @@ Version 0.2.2
 * Added a dedicated Spaces archive presentation with category navigation and curated package cards.
 * Added Co-working Spaces, Event Spaces and Meeting Rooms package categories and automatic initial categorisation of existing packages by package title.
 * Updated the pending-booking message to make clear that no payment has been collected.
+
+== Version 0.4.4 ==
+* Add an editable three-image gallery selector to package editing; selected photos display on each dedicated space page.
 
 == Version 0.4.3 ==
 * Add the supplied Daily, Weekly and Monthly plan descriptions and populate the provided Hot Desk tagline and About the space copy when those fields are empty.
