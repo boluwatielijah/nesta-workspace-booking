@@ -494,3 +494,27 @@ body.nesta-checkout-open{overflow:hidden}
  .nesta-package-page-shell .nesta-plan-grid{grid-template-columns:1fr}
  .nesta-package-page-shell .nesta-plan-option{min-height:0}
 }
+
+
+/* 0.5.4 — plan dropdown in sidebar and receipt confirmation modal */
+.nesta-package-page-shell .nesta-booking-sidebar .nesta-plan-select-field{
+  display:block!important;visibility:visible!important;position:static!important;width:100%!important;
+  height:auto!important;overflow:visible!important;clip:auto!important
+}
+.nesta-package-page-shell .nesta-plan-select-field label{display:block;margin:0 0 8px;font-size:14px;font-weight:700;color:#34392d}
+.nesta-package-page-shell .nesta-plan-select-field select{display:block!important;width:100%;min-height:48px;padding:11px 40px 11px 13px;border:1px solid #dfe3d8;border-radius:10px;background:#fff;color:#292e24;font-size:15px}
+.nesta-package-page-shell .nesta-receipt-modal[hidden]{display:none!important}
+.nesta-package-page-shell .nesta-receipt-modal{position:fixed;inset:0;z-index:1000100;display:flex;align-items:center;justify-content:center;padding:22px}
+.nesta-package-page-shell .nesta-receipt-backdrop{position:absolute;inset:0;background:rgba(20,25,16,.72);backdrop-filter:blur(7px)}
+.nesta-package-page-shell .nesta-receipt-dialog{position:relative;z-index:1;width:min(100%,680px);max-height:min(92vh,900px);overflow:auto;background:#fff;border-radius:22px;box-shadow:0 30px 100px rgba(0,0,0,.3)}
+.nesta-package-page-shell .nesta-receipt{display:block!important;max-width:none;margin:0;padding:clamp(22px,4vw,38px);border:0;border-radius:22px;background:#fff}
+.nesta-package-page-shell .nesta-receipt[hidden]{display:none!important}
+.nesta-package-page-shell .nesta-receipt-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.nesta-package-page-shell .nesta-receipt-actions .nesta-button{width:100%;min-height:50px;margin:0;display:flex;align-items:center;justify-content:center;text-align:center}
+body.nesta-receipt-open{overflow:hidden}
+@media(max-width:767px){
+ .nesta-package-page-shell .nesta-receipt-modal{padding:0;align-items:flex-end}
+ .nesta-package-page-shell .nesta-receipt-dialog{width:100%;max-height:94vh;border-radius:22px 22px 0 0}
+ .nesta-package-page-shell .nesta-receipt{padding:24px 20px}
+ .nesta-package-page-shell .nesta-receipt-actions{grid-template-columns:1fr}
+}
