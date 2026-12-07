@@ -35,7 +35,7 @@ A custom workspace package and booking foundation for Nesta Workspace.
 The plugin automatically generates recurring Nigerian public-holiday dates for New Year's Day, Workers' Day, Democracy Day, Independence Day, Christmas Day, Boxing Day, Good Friday and Easter Monday. It generates the current and following year and checks daily through WordPress scheduled tasks. Eid dates and additional government-declared holidays can shift or be announced at short notice, so those still need to be reviewed and entered/confirmed in Business Calendar. Each generated date can be marked open or closed.
 
 == Important development status ==
-This is an early development build. It creates pending booking records and calculates the displayed booking amount, but it does NOT yet collect payments. Paystack, Remita and Flutterwave checkout, payment verification/webhooks, customer accounts, refunds and full production hardening are not included in this build. Do not use it to accept real payments or treat pending bookings as confirmed.
+Version 0.4.1 includes Paystack checkout with server-side transaction verification, signed webhook handling, confirmed booking updates and emailed/downloadable PDF receipts. Paystack test mode should be used first. Remita and Flutterwave are not integrated. Complete end-to-end testing, email deliverability checks, capacity/concurrency testing and production hardening before accepting live payments.
 
 The booking form creates a pending reservation that expires after 20 minutes. The capacity check is an initial safeguard and requires full concurrency and payment-flow testing before production use.
 
