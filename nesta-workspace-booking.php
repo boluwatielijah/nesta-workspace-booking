@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.5.2
+ * Version: 0.5.3
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.5.2';
+    const VERSION = '0.5.3';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -465,7 +465,7 @@ final class Nesta_Workspace_Booking {
               <?php if (has_excerpt($package_id)): ?><p class="nesta-detail-tagline"><?php echo esc_html(get_the_excerpt($package_id)); ?></p><?php endif; ?>
             </div>
             <?php if ($image_ids): ?>
-              <div class="nesta-package-gallery" aria-label="<?php echo esc_attr(get_the_title($package_id)); ?> photo gallery">
+              <div class="nesta-package-gallery" data-image-count="<?php echo esc_attr(count($image_ids)); ?>" aria-label="<?php echo esc_attr(get_the_title($package_id)); ?> photo gallery">
                 <?php foreach ($image_ids as $index=>$image_id): ?><figure><?php echo wp_get_attachment_image($image_id, 'large', false, ['loading'=>'lazy','alt'=>esc_attr(get_the_title($package_id).' — view '.($index+1))]); ?></figure><?php endforeach; ?>
               </div>
             <?php endif; ?>
