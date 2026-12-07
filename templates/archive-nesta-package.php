@@ -2,26 +2,75 @@
 if (!defined('ABSPATH')) exit;
 get_header();
 wp_enqueue_style('nesta-wsb');
-$terms = get_terms(['taxonomy'=>'nesta_package_type','hide_empty'=>true]);
+$terms = get_terms(['taxonomy'=>'nesta_package_type','hide_empty'=>false,'orderby'=>'name','order'=>'ASC']);
+$preferred = ['co-working-spaces','event-spaces','meeting-rooms'];
+if (!is_wp_error($terms) && $terms) {
+    usort($terms, function($a,$b) use ($preferred) {
+        $ai=array_search($a->slug,$preferred,true); $bi=array_search($b->slug,$preferred,true);
+        return ($ai===false?99:$ai) <=> ($bi===false?99:$bi);
+    });
+}
+$first_term = (!is_wp_error($terms) && $terms) ? $terms[0] : null;
 ?>
 <main class="nesta-spaces-archive">
   <section class="nesta-spaces-hero">
     <div class="nesta-spaces-hero-inner">
-      <nav class="nesta-breadcrumb" aria-label="Breadcrumb"><a href="<?php echo esc_url(home_url('/')); ?>">Home</a><span aria-hidden="true">/</span><span aria-current="page">Spaces</span></nav>
-      <span class="nesta-eyebrow">WORK, MEET &amp; CREATE AT NESTA</span>
-      <h1>Find a space that works for you.</h1>
-      <p>Thoughtfully designed spaces for focused work, meaningful collaboration and memorable gatherings.</p>
-      <div class="nesta-spaces-hero-links"><a href="#nesta-space-categories">Explore our spaces <span aria-hidden="true">↓</span></a><a href="<?php echo esc_url(home_url('/contact/')); ?>">Need help? Talk to our team</a></div>
+      <span class="nesta-eyebrow">THE ASSEMBLY · NESTA WORKSPACE</span>
+      <h1>Browse<br>our Spaces</h1>
+      <p>We believe place isn't passive. It forms people. The Assembly is intentionally designed to catalyze: Genius, through adjacency. Grit, through shared purpose. Growth, through rituals of excellence.</p>
     </div>
   </section>
-  <section class="nesta-spaces-catalog" id="nesta-space-categories">
-    <div class="nesta-space-category-nav" aria-label="Space categories">
-      <?php if (!is_wp_error($terms) && $terms): foreach ($terms as $term): ?><a href="#space-category-<?php echo esc_attr($term->slug); ?>"><?php echo esc_html($term->name); ?></a><?php endforeach; else: ?><a href="#nesta-all-spaces">All spaces</a><?php endif; ?>
+  <section class="nesta-spaces-layout" id="nesta-space-categories">
+    <aside class="nesta-space-sidebar">
+      <div class="nesta-space-sidebar-title">Explore spaces</div>
+      <nav class="nesta-space-category-nav" aria-label="Space categories">
+        <?php if (!is_wp_error($terms) && $terms): foreach ($terms as $index=>$term):
+          $icon = $term->slug === 'event-spaces' ? 'calendar' : ($term->slug === 'meeting-rooms' ? 'users' : 'grid');
+        ?>
+          <button type="button" class="nesta-category-tab<?php echo $index===0?' is-active':''; ?>" data-category="<?php echo esc_attr($term->slug); ?>">
+            <?php if ($icon==='calendar'): ?><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+            <?php elseif ($icon==='users'): ?><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg>
+            <?php else: ?><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><?php endif; ?>
+            <span><?php echo esc_html($term->name); ?></span><span class="nesta-category-chevron" aria-hidden="true">→</span>
+          </button>
+        <?php endforeach; endif; ?>
+      </nav>
+      <div class="nesta-sidebar-help">
+        <span class="nesta-eyebrow">NEED HELP?</span>
+        <h3>Need a hand finding your space?</h3>
+        <p>Contact our team for personalised assistance with booking your ideal space.</p>
+        <a href="<?php echo esc_url(home_url('/contact/')); ?>">Contact Us <span aria-hidden="true">→</span></a>
+      </div>
+    </aside>
+    <div class="nesta-space-category-content">
+      <?php if (!is_wp_error($terms) && $terms): foreach ($terms as $index=>$term): ?>
+        <section class="nesta-space-category-panel<?php echo $index===0?' is-active':''; ?>" data-category-panel="<?php echo esc_attr($term->slug); ?>" <?php echo $index===0?'':'hidden'; ?>>
+          <div class="nesta-space-category-heading">
+            <span class="nesta-eyebrow">FIND YOUR FIT</span>
+            <h2><?php echo esc_html($term->name); ?></h2>
+            <?php if ($term->slug==='co-working-spaces'): ?>
+              <p>Built for builders. Our cowork space is where ideas take root, from solo deep work to spontaneous collaboration. Book now!</p>
+            <?php else: ?>
+              <p><?php echo esc_html($term->description ?: 'Thoughtfully designed spaces for focused work, meaningful collaboration and memorable gatherings.'); ?></p>
+            <?php endif; ?>
+          </div>
+          <?php echo do_shortcode('[nesta_packages category="'.esc_attr($term->slug).'" columns="2" columns_tablet="2" columns_mobile="1"]'); ?>
+        </section>
+      <?php endforeach; else: ?>
+        <section class="nesta-space-category-panel is-active"><?php echo do_shortcode('[nesta_packages columns="2"]'); ?></section>
+      <?php endif; ?>
     </div>
-    <?php if (!is_wp_error($terms) && $terms): foreach ($terms as $term): ?>
-      <section class="nesta-space-category-section" id="space-category-<?php echo esc_attr($term->slug); ?>"><div class="nesta-space-category-heading"><span class="nesta-eyebrow">EXPLORE NESTA</span><h2><?php echo esc_html($term->name); ?></h2><p><?php echo esc_html($term->description ?: 'Find a thoughtfully equipped space for your next workday, meeting or event.'); ?></p></div><?php echo do_shortcode('[nesta_packages category="'.esc_attr($term->slug).'" columns="3"]'); ?></section>
-    <?php endforeach; else: ?><section id="nesta-all-spaces"><div class="nesta-space-category-heading"><span class="nesta-eyebrow">EXPLORE NESTA</span><h2>Our spaces</h2><p>Find the right environment for your next idea.</p></div><?php echo do_shortcode('[nesta_packages columns="3"]'); ?></section><?php endif; ?>
   </section>
-  <section class="nesta-spaces-help"><div><span class="nesta-eyebrow">HERE TO HELP</span><h2>Not sure which space is right for you?</h2><p>Tell us what you have in mind. Our team will help you find the right fit.</p></div><a class="nesta-button" href="<?php echo esc_url(home_url('/contact/')); ?>">Contact our team <span aria-hidden="true">→</span></a></section>
 </main>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  var tabs=document.querySelectorAll('.nesta-category-tab');
+  var panels=document.querySelectorAll('.nesta-space-category-panel');
+  tabs.forEach(function(tab){tab.addEventListener('click',function(){
+    var category=tab.getAttribute('data-category');
+    tabs.forEach(function(item){item.classList.toggle('is-active',item===tab);item.setAttribute('aria-pressed',item===tab?'true':'false');});
+    panels.forEach(function(panel){var active=panel.getAttribute('data-category-panel')===category;panel.hidden=!active;panel.classList.toggle('is-active',active);});
+  });});
+});
+</script>
 <?php get_footer(); ?>
