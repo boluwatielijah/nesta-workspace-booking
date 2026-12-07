@@ -452,7 +452,7 @@ final class Nesta_Workspace_Booking {
           <header class="nesta-package-page-hero">
             <nav class="nesta-breadcrumb" aria-label="Breadcrumb"><a href="<?php echo esc_url(home_url('/')); ?>">Home</a><span aria-hidden="true">/</span><a href="<?php echo esc_url(get_post_type_archive_link('nesta_package')); ?>">Spaces</a><span aria-hidden="true">/</span><span aria-current="page"><?php echo esc_html(get_the_title($package_id)); ?></span></nav>
             <div class="nesta-package-detail-hero-copy">
-              <span class="nesta-eyebrow">FIND YOUR PLACE AT THE ASSEMBLY</span>
+              <span class="nesta-eyebrow">YOUR SPACE, YOUR WAY</span>
               <h1><?php echo esc_html(get_the_title($package_id)); ?></h1>
               <?php if (has_excerpt($package_id)): ?><p class="nesta-detail-tagline"><?php echo esc_html(get_the_excerpt($package_id)); ?></p><?php endif; ?>
               <button type="button" class="nesta-button nesta-open-booking">Book Space <svg class="nesta-button-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 17 17 7M7 7h10v10"/></svg></button>
