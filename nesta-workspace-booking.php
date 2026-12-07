@@ -25,6 +25,7 @@ final class Nesta_Workspace_Booking {
         add_action('save_post_nesta_package', [$this, 'save_package_meta'], 10, 2);
         add_action('save_post_nesta_coupon', [$this, 'save_package_meta'], 10, 2);
         add_action('admin_menu', [$this, 'admin_menu']);
+        add_action('admin_init', [$this, 'maybe_export_bookings'], 1);
         add_action('admin_init', [$this, 'register_settings']);
         add_action('admin_enqueue_scripts', [$this, 'admin_assets']);
         add_action('wp_enqueue_scripts', [$this, 'register_assets']);
@@ -883,6 +884,41 @@ final class Nesta_Workspace_Booking {
         $pending=(int)$wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->prefix}nesta_bookings WHERE status='pending_payment'");
         $packages=(int)wp_count_posts('nesta_package')->publish;
         echo '<div class="wrap nesta-admin-wrap"><h1>Nesta Workspace Booking</h1><p class="nesta-admin-intro">Manage packages, bookings, business hours and customer reservations from one place.</p><div class="nesta-admin-stats"><div><span>Published packages</span><strong>'.esc_html($packages).'</strong></div><div><span>Total reservations</span><strong>'.esc_html($count).'</strong></div><div><span>Awaiting payment</span><strong>'.esc_html($pending).'</strong></div></div><div class="nesta-admin-actions"><a class="button button-primary" href="'.esc_url(admin_url('post-new.php?post_type=nesta_package')).'">Add workspace package</a><a class="button" href="'.esc_url(admin_url('admin.php?page=nesta-wsb-holidays')).'">Manage business calendar</a><a class="button" href="'.esc_url(admin_url('admin.php?page=nesta-wsb-settings')).'">Booking settings</a></div><div class="notice notice-info inline"><p><strong>Getting started:</strong> Add your packages, publish them, then use the Nesta Workspace Packages widget in Elementor. Each package automatically gets its own details and booking page.</p></div></div>';
+    }
+
+    public function maybe_export_bookings() {
+        if (!is_admin() || empty($_GET['page']) || $_GET['page'] !== 'nesta-wsb-bookings' || empty($_GET['nesta_export']) || $_GET['nesta_export'] !== '1') return;
+        if (!current_user_can('manage_options')) wp_die('You are not allowed to export bookings.');
+        check_admin_referer('nesta_export_bookings');
+        global $wpdb;
+        $start = sanitize_text_field(wp_unslash($_GET['start_date'] ?? ''));
+        $end = sanitize_text_field(wp_unslash($_GET['end_date'] ?? ''));
+        $status = sanitize_key(wp_unslash($_GET['status'] ?? ''));
+        $payment_status = sanitize_key(wp_unslash($_GET['payment_status'] ?? ''));
+        $where = []; $params = [];
+        if ($this->valid_date($start)) { $where[] = 'start_date >= %s'; $params[] = $start; }
+        if ($this->valid_date($end)) { $where[] = 'start_date <= %s'; $params[] = $end; }
+        $allowed_statuses = ['pending_payment','confirmed','expired','payment_initialization_failed'];
+        if (in_array($status,$allowed_statuses,true)) { $where[] = 'status = %s'; $params[] = $status; }
+        if (in_array($payment_status,['paid','unpaid'],true)) { $where[] = 'payment_status = %s'; $params[] = $payment_status; }
+        $sql = "SELECT * FROM {$wpdb->prefix}nesta_bookings";
+        if ($where) $sql .= ' WHERE '.implode(' AND ',$where);
+        $sql .= ' ORDER BY created_at DESC';
+        $query = $params ? $wpdb->prepare($sql,$params) : $sql;
+        $rows = $wpdb->get_results($query);
+        nocache_headers();
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename=nesta-bookings-'.current_time('Y-m-d').'.csv');
+        $output = fopen('php://output','w');
+        fwrite($output,"\xEF\xBB\xBF");
+        fputcsv($output,['Reference','Customer name','Email','Phone','Space','Plan','Start date','End date','Amount (NGN)','Booking status','Payment status','Gateway','Created at']);
+        foreach ($rows as $row) {
+            $values = [$row->booking_ref,$row->customer_name,$row->customer_email,$row->customer_phone,get_the_title($row->package_id),ucfirst($row->period),$row->start_date,$row->end_date,number_format(((int)$row->amount)/100,2,'.',''),$row->status,$row->payment_status,$row->gateway,$row->created_at];
+            $values = array_map(function($value){ $value=(string)$value; return preg_match('/^[=+@-]/',$value) ? "'".$value : $value; },$values);
+            fputcsv($output,$values);
+        }
+        fclose($output);
+        exit;
     }
 
     public function admin_bookings() {
