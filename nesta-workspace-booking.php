@@ -173,6 +173,7 @@ final class Nesta_Workspace_Booking {
         wp_nonce_field('nesta_save_package_meta', 'nesta_package_meta_nonce');
         $prices = get_post_meta($post->ID, '_nesta_prices', true); if (!is_array($prices)) $prices = [];
         $benefits = get_post_meta($post->ID, '_nesta_benefits', true); if (!is_array($benefits)) $benefits = [];
+        $audience = get_post_meta($post->ID, '_nesta_audience', true); if (!is_array($audience)) $audience = [];
         $amenities = get_post_meta($post->ID, '_nesta_amenities', true); if (!is_array($amenities)) $amenities = [];
         $featured = get_post_meta($post->ID, '_nesta_featured', true);
         $capacity = get_post_meta($post->ID, '_nesta_capacity', true);
@@ -191,6 +192,7 @@ final class Nesta_Workspace_Booking {
         foreach ($days as $day=>$label) echo '<label style="display:inline-block;margin:0 14px 8px 0"><input type="checkbox" name="nesta_closed_days[]" value="'.esc_attr($day).'" '.checked(in_array((string)$day, array_map('strval',$closed_days), true), true, false).'> '.esc_html($label).'</label>';
         echo '</td></tr>';
         echo '<tr><th><label for="nesta_benefits">Benefits (one per line)</label></th><td><textarea class="large-text" rows="4" id="nesta_benefits" name="nesta_benefits">'.esc_textarea(implode("\n", $benefits)).'</textarea></td></tr>';
+        echo '<tr><th><label for="nesta_audience">Ideal for (one per line)</label></th><td><textarea class="large-text" rows="3" id="nesta_audience" name="nesta_audience">'.esc_textarea(implode("\n", $audience)).'</textarea><p class="description">Short audience labels shown on the Spaces listing, e.g. Freelancers, Digital Nomads.</p></td></tr>';
         echo '<tr><th><label for="nesta_amenities">Amenities (one per line)</label></th><td><textarea class="large-text" rows="4" id="nesta_amenities" name="nesta_amenities">'.esc_textarea(implode("\n", $amenities)).'</textarea></td></tr>';
         echo '<tr><th>Featured package</th><td><label><input type="checkbox" name="nesta_featured" value="1" '.checked($featured, '1', false).'> Highlight this package as a popular choice</label></td></tr></table>';
     }
@@ -216,7 +218,7 @@ final class Nesta_Workspace_Booking {
             $prices = [];
             foreach (['hour','day','week','month'] as $period) { $value = isset($raw[$period]) ? sanitize_text_field($raw[$period]) : ''; if ($value !== '' && is_numeric($value) && (float)$value > 0) $prices[$period] = (string)(float)$value; }
             update_post_meta($post_id, '_nesta_prices', $prices);
-            foreach (['benefits'=>'_nesta_benefits','amenities'=>'_nesta_amenities'] as $field=>$meta_key) {
+            foreach (['benefits'=>'_nesta_benefits','amenities'=>'_nesta_amenities','audience'=>'_nesta_audience'] as $field=>$meta_key) {
                 $raw_text = isset($_POST['nesta_'.$field]) ? sanitize_textarea_field(wp_unslash($_POST['nesta_'.$field])) : '';
                 update_post_meta($post_id, $meta_key, array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $raw_text)))));
             }
@@ -333,13 +335,26 @@ final class Nesta_Workspace_Booking {
         $desktop = max(1,min(4,absint($atts['columns']))); $tablet = max(1,min(3,absint($atts['columns_tablet']))); $mobile = max(1,min(2,absint($atts['columns_mobile'])));
         ob_start();
         echo '<div class="nesta-packages nesta-layout-'.esc_attr($atts['layout']).'" style="--nesta-columns:'.$desktop.';--nesta-columns-tablet:'.$tablet.';--nesta-columns-mobile:'.$mobile.'">';
-        while ($q->have_posts()) { $q->the_post(); $id=get_the_ID(); $prices=get_post_meta($id,'_nesta_prices',true); if(!is_array($prices)) $prices=[]; $benefits=get_post_meta($id,'_nesta_benefits',true); $featured=get_post_meta($id,'_nesta_featured',true); $image=get_the_post_thumbnail_url($id,'large');
+        while ($q->have_posts()) {
+            $q->the_post();
+            $id=get_the_ID();
+            $prices=get_post_meta($id,'_nesta_prices',true); if(!is_array($prices)) $prices=[];
+            $capacity=(int)get_post_meta($id,'_nesta_capacity',true);
+            $audience=(array)get_post_meta($id,'_nesta_audience',true);
+            $hours=get_post_meta($id,'_nesta_operating_hours',true) ?: $this->formatted_default_hours();
+            $image=get_the_post_thumbnail_url($id,'large');
             echo '<article class="nesta-package-card">';
             if($image) echo '<a class="nesta-package-image" href="'.esc_url(get_permalink($id)).'"><img src="'.esc_url($image).'" alt="'.esc_attr(get_the_title()).'" loading="lazy"></a>';
-            echo '<div class="nesta-package-content">'; if($featured) echo '<span class="nesta-featured">Popular choice</span>'; echo '<h3><a href="'.esc_url(get_permalink($id)).'">'.esc_html(get_the_title()).'</a></h3><div class="nesta-package-description">'.wp_kses_post(get_the_excerpt() ?: wpautop(get_the_content())).'</div>';
-            if($prices) { echo '<div class="nesta-price-list">'; foreach($prices as $period=>$price) { if($price==='') continue; echo '<div class="nesta-price"><span>'.esc_html($this->period_label($period)).'</span><strong>₦'.esc_html(number_format_i18n((float)$price)).'</strong></div>'; } echo '</div>'; }
-            if($benefits) { echo '<ul class="nesta-benefits">'; foreach((array)$benefits as $benefit) echo '<li>'.esc_html($benefit).'</li>'; echo '</ul>'; }
-            echo '<a class="nesta-button" href="'.esc_url(get_permalink($id)).'">Book now <span aria-hidden="true">→</span></a></div></article>';
+            echo '<div class="nesta-package-content">';
+            echo '<div class="nesta-card-meta">';
+            if($capacity>0) echo '<span class="nesta-capacity"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg>Capacity: '.esc_html($capacity).'</span>';
+            echo '</div>';
+            echo '<h3><a href="'.esc_url(get_permalink($id)).'">'.esc_html(get_the_title($id)).'</a></h3>';
+            echo '<div class="nesta-package-description">'.wp_kses_post(get_the_excerpt() ?: wpautop(get_the_content())).'</div>';
+            if($audience) { echo '<div class="nesta-audience-tags">'; foreach($audience as $label) echo '<span>'.esc_html($label).'</span>'; echo '</div>'; }
+            if($hours) echo '<div class="nesta-card-hours"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'.esc_html($hours).'</div>';
+            if($prices) { $starting=(float)min($prices); echo '<div class="nesta-card-starting-price"><span>Plans from</span><strong>₦'.esc_html(number_format_i18n($starting)).'</strong></div>'; }
+            echo '<a class="nesta-button" href="'.esc_url(get_permalink($id)).'">Explore space <span aria-hidden="true">→</span></a></div></article>';
         }
         echo '</div>'; wp_reset_postdata(); return ob_get_clean();
     }
