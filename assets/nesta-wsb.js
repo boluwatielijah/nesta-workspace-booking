@@ -37,6 +37,8 @@
     const couponMessage = form.querySelector('.nesta-coupon-message');
     const message = form.querySelector('.nesta-booking-message');
     const availabilityMessage = form.querySelector('.nesta-availability-message');
+    const businessOpen = form.dataset.businessOpen || (window.NestaWSB && NestaWSB.businessOpen) || '08:00';
+    const businessClose = form.dataset.businessClose || (window.NestaWSB && NestaWSB.businessClose) || '18:00';
     let selectedDateAvailable = null;
     const submit = form.querySelector('button[type="submit"]');
     const modal = form.closest('.nesta-booking-modal');
@@ -72,8 +74,8 @@
       const isHour = period === 'hour';
       if (hourFields) hourFields.hidden = !isHour;
       if (durationField) durationField.hidden = false;
-      if (startTime) startTime.required = isHour;
-      if (endTime) { endTime.required = isHour; endTime.readOnly = isHour; }
+      if (startTime) { startTime.required = isHour; startTime.min = businessOpen; startTime.max = businessClose; }
+      if (endTime) { endTime.required = isHour; endTime.readOnly = isHour; endTime.min = businessOpen; endTime.max = businessClose; }
       if (durationInput) { durationInput.required = true; durationInput.min = '1'; durationInput.max = '12'; durationInput.step = '1'; }
       const selectedDuration = bookingUnits(period, durationInput ? durationInput.value : 1);
       const durationUnit = isHour ? 'hour' : (period === 'week' ? 'week' : (period === 'month' ? 'month' : 'day'));
@@ -81,11 +83,8 @@
       if (isHour && startTime && endTime && startTime.value) {
         const [hours, minutes] = startTime.value.split(':').map(Number);
         const totalMinutes = (hours * 60) + minutes + (selectedDuration * 60);
-        if (totalMinutes < 24 * 60) {
-          endTime.value = String(Math.floor(totalMinutes / 60)).padStart(2,'0') + ':' + String(totalMinutes % 60).padStart(2,'0');
-        } else {
-          endTime.value = '';
-        }
+        const calculatedEnd = String(Math.floor(totalMinutes / 60)).padStart(2,'0') + ':' + String(totalMinutes % 60).padStart(2,'0');
+        endTime.value = (startTime.value >= businessOpen && startTime.value < businessClose && calculatedEnd <= businessClose && totalMinutes < 24 * 60) ? calculatedEnd : '';
       }
       // Show the selected plan's price immediately, even before a date is chosen.
       // Date/time selection controls booking validity, not whether the customer can see the price.
@@ -142,12 +141,12 @@
       calculate();
     };
 
-    if (plan) { const onPlanChange = () => { clearCoupon(); defaultEndDate(); }; plan.addEventListener('change', onPlanChange); plan.addEventListener('input', onPlanChange); }
+    if (plan) { const onPlanChange = () => { clearCoupon(); defaultEndDate(); calculate(); }; plan.addEventListener('change', onPlanChange); plan.addEventListener('input', onPlanChange); }
     calculate();
-    if (start) start.addEventListener('change', () => { clearCoupon(); defaultEndDate(); checkDateAvailability(); });
+    if (start) { const onStartDateChange = () => { clearCoupon(); defaultEndDate(); calculate(); checkDateAvailability(); }; start.addEventListener('change', onStartDateChange); start.addEventListener('input', onStartDateChange); }
     if (durationInput) durationInput.addEventListener('input', () => { clearCoupon(); defaultEndDate(); });
     if (end) end.addEventListener('change', () => { clearCoupon(); calculate(); });
-    if (startTime) startTime.addEventListener('change', () => { clearCoupon(); calculate(); });
+    if (startTime) { const onStartTimeChange = () => { clearCoupon(); calculate(); if (plan && plan.value === 'hour' && startTime.value && (!endTime || !endTime.value) && availabilityMessage) { availabilityMessage.textContent = 'This booking must finish by ' + businessClose + '. Choose an earlier start time or a shorter duration.'; availabilityMessage.classList.add('is-error'); } else if (availabilityMessage) availabilityMessage.classList.remove('is-error'); }; startTime.addEventListener('change', onStartTimeChange); startTime.addEventListener('input', onStartTimeChange); }
 
     document.querySelectorAll('.nesta-package-page-shell .nesta-plan-option').forEach(button => {
       if (button.dataset.nestaPlanBound === '1') return;
@@ -180,8 +179,7 @@
       openCheckout.addEventListener('click', async () => {
         if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
         if (!start || !start.value || !end || !end.value) { if (message) message.textContent = 'Please select your booking dates.'; return; }
-        const termsCheckbox = form.querySelector('[name="accept_terms"]');
-        if (termsCheckbox && !termsCheckbox.checked) { if (message) message.textContent = 'Please agree to the Terms and Conditions before continuing.'; termsCheckbox.focus(); return; }
+        if (plan.value === 'hour' && (!startTime || !startTime.value || !endTime || !endTime.value || startTime.value < businessOpen || endTime.value > businessClose)) { if (message) message.textContent = 'Hourly bookings are available only between ' + businessOpen + ' and ' + businessClose + '. Choose a valid start time and duration.'; if (startTime) startTime.focus(); return; }
         defaultEndDate();
         const available = await checkDateAvailability();
         if (!available) { if (message) message.textContent = 'Please select an available start date.'; return; }
@@ -204,7 +202,7 @@
       const code = couponInput ? couponInput.value.trim().toUpperCase() : '';
       const subtotal = Number(form.dataset.subtotal || 0);
       if (!code) { if (couponMessage) couponMessage.textContent = 'Enter a coupon code first.'; return; }
-      if (!subtotal) { if (couponMessage) couponMessage.textContent = 'Select a plan and dates first.'; return; }
+      if (!subtotal) { if (couponMessage) couponMessage.textContent = 'Select an available plan before applying a coupon.'; return; }
       couponButton.disabled = true; couponButton.textContent = 'Checking…';
       try {
         const response = await fetch(NestaWSB.restUrl + 'coupons/validate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, subtotal }) });
@@ -390,6 +388,8 @@
         }
         return;
       }
+      const termsCheckbox = form.querySelector('[name="accept_terms"]');
+      if (termsCheckbox && !termsCheckbox.checked) { if (message) message.textContent = 'Please agree to the Terms and Conditions before continuing.'; termsCheckbox.focus(); return; }
       const checkoutFields = form.querySelector('.nesta-customer-checkout-fields');
       if (checkoutFields && checkoutFields.hidden) {
         const termsCheckbox = form.querySelector('[name="accept_terms"]');
@@ -500,7 +500,9 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', () => { document.querySelectorAll('.nesta-detail-booking-form').forEach(initBookingForm); initBookingModals(); });
+  const bootBooking = () => { document.querySelectorAll('.nesta-detail-booking-form').forEach(initBookingForm); initBookingModals(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootBooking);
+  else bootBooking();
   document.addEventListener('elementor/frontend/init', () => {
     if (window.elementorFrontend && window.elementorFrontend.hooks) {
       window.elementorFrontend.hooks.addAction('frontend/element_ready/global', ($scope) => {
