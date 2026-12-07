@@ -56,22 +56,24 @@
       unitPrice = selected ? Number(selected.dataset.price || 0) : 0;
       const isHour = period === 'hour';
       if (hourFields) hourFields.hidden = !isHour;
-      if (durationField) durationField.hidden = isHour;
+      if (durationField) durationField.hidden = false;
       if (startTime) startTime.required = isHour;
-      if (endTime) endTime.required = isHour;
-      if (durationInput) durationInput.required = !isHour;
-      const durationUnit = period === 'week' ? 'week' : (period === 'month' ? 'month' : 'day');
+      if (endTime) { endTime.required = isHour; endTime.readOnly = isHour; }
+      if (durationInput) { durationInput.required = true; durationInput.min = '1'; durationInput.max = '12'; durationInput.step = '1'; }
       const selectedDuration = bookingUnits(period, durationInput ? durationInput.value : 1);
+      const durationUnit = isHour ? 'hour' : (period === 'week' ? 'week' : (period === 'month' ? 'month' : 'day'));
       if (durationLabel) durationLabel.textContent = selectedDuration + ' ' + durationUnit + (selectedDuration === 1 ? '' : 's');
-      let units = (start && start.value && end && end.value) ? selectedDuration : 0;
-      if (isHour) {
-        units = 0;
-        if (startTime && endTime && startTime.value && endTime.value && endTime.value > startTime.value) {
-          const [sh, sm] = startTime.value.split(':').map(Number);
-          const [eh, em] = endTime.value.split(':').map(Number);
-          units = Math.ceil(((eh * 60 + em) - (sh * 60 + sm)) / 60);
+      if (isHour && startTime && endTime && startTime.value) {
+        const [hours, minutes] = startTime.value.split(':').map(Number);
+        const totalMinutes = (hours * 60) + minutes + (selectedDuration * 60);
+        if (totalMinutes < 24 * 60) {
+          endTime.value = String(Math.floor(totalMinutes / 60)).padStart(2,'0') + ':' + String(totalMinutes % 60).padStart(2,'0');
+        } else {
+          endTime.value = '';
         }
       }
+      let units = (start && start.value && end && end.value) ? selectedDuration : 0;
+      if (isHour) units = (startTime && endTime && startTime.value && endTime.value) ? selectedDuration : 0;
       const subtotal = unitPrice * Math.max(0, units);
       discount = Math.min(discount, subtotal);
       summary('[data-summary-plan]', selected && selected.value ? selected.textContent.split('—')[0].trim() : 'Please select a plan');
@@ -125,9 +127,9 @@
 
     if (plan) plan.addEventListener('change', () => { clearCoupon(); defaultEndDate(); });
     if (start) start.addEventListener('change', () => { clearCoupon(); defaultEndDate(); checkDateAvailability(); });
-    if (durationInput) durationInput.addEventListener('change', () => { clearCoupon(); defaultEndDate(); });
+    if (durationInput) durationInput.addEventListener('input', () => { clearCoupon(); defaultEndDate(); });
     if (end) end.addEventListener('change', () => { clearCoupon(); calculate(); });
-    [startTime, endTime].forEach(el => el && el.addEventListener('change', () => { clearCoupon(); calculate(); }));
+    if (startTime) startTime.addEventListener('change', () => { clearCoupon(); calculate(); });
 
     form.querySelectorAll('.nesta-plan-option').forEach(button => {
       button.addEventListener('click', () => {
