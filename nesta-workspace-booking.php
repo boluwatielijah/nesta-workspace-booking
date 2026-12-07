@@ -613,6 +613,31 @@ final class Nesta_Workspace_Booking {
         $year=(int)current_time('Y'); $this->generate_recurring_holidays($year); $this->generate_recurring_holidays($year+1);
     }
 
+    /** Calculate Gregorian Easter Sunday without requiring PHP's Calendar extension. */
+    private function calculate_easter_sunday($year) {
+        $a = $year % 19;
+        $b = intdiv($year, 100);
+        $c = $year % 100;
+        $d = intdiv($b, 4);
+        $e = $b % 4;
+        $f = intdiv($b + 8, 25);
+        $g = intdiv($b - $f + 1, 3);
+        $h = (19 * $a + $b - $d - $g + 15) % 30;
+        $i = intdiv($c, 4);
+        $k = $c % 4;
+        $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7;
+        $m = intdiv($a + 11 * $h + 22 * $l, 451);
+
+        $value = $h + $l - 7 * $m + 114;
+        $month = intdiv($value, 31);
+        $day = ($value % 31) + 1;
+
+        return new DateTimeImmutable(
+            sprintf('%04d-%02d-%02d', $year, $month, $day),
+            wp_timezone()
+        );
+    }
+
     private function generate_recurring_holidays($year) {
         global $wpdb;
         $dates = [
@@ -623,7 +648,7 @@ final class Nesta_Workspace_Booking {
             ['Christmas Day', sprintf('%04d-12-25',$year)],
             ['Boxing Day', sprintf('%04d-12-26',$year)],
         ];
-        $easter = (new DateTimeImmutable('@'.easter_date($year)))->setTimezone(wp_timezone());
+        $easter = $this->calculate_easter_sunday($year);
         $good_friday = $easter->modify('-2 days')->format('Y-m-d');
         $easter_monday = $easter->modify('+1 day')->format('Y-m-d');
         $dates[] = ['Good Friday',$good_friday]; $dates[] = ['Easter Monday',$easter_monday];
