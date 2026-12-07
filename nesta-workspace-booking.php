@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.4.1
+ * Version: 0.4.2
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.4.1';
+    const VERSION = '0.4.2';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -273,12 +273,19 @@ final class Nesta_Workspace_Booking {
             } elseif (strpos($title,'private office') !== false && strpos($title,'1-person') !== false) {
                 $audience = ['Remote Professionals','Long-term Solo Builders','Regular Creators']; $capacity = 4;
             }
-            if ($audience && !metadata_exists('post',$id,'_nesta_audience')) update_post_meta($id,'_nesta_audience',$audience);
-            if (strpos($title,'hot desk') !== false && !metadata_exists('post',$id,'_nesta_prices')) update_post_meta($id,'_nesta_prices',['day'=>3000,'week'=>16000,'month'=>48000]);
-            if ($capacity && !metadata_exists('post',$id,'_nesta_capacity')) update_post_meta($id,'_nesta_capacity',$capacity);
-            if ($capacity && !metadata_exists('post',$id,'_nesta_available_spaces')) update_post_meta($id,'_nesta_available_spaces',$capacity);
-            if ($capacity && !metadata_exists('post',$id,'_nesta_operating_hours')) update_post_meta($id,'_nesta_operating_hours','8:00 AM – 6:00 PM');
-            if ($capacity && !metadata_exists('post',$id,'_nesta_closed_days')) update_post_meta($id,'_nesta_closed_days',[0]);
+            if ($audience && !get_post_meta($id,'_nesta_audience',true)) update_post_meta($id,'_nesta_audience',$audience);
+            if (strpos($title,'hot desk') !== false) {
+                $saved_prices = get_post_meta($id,'_nesta_prices',true);
+                if (!is_array($saved_prices)) $saved_prices = [];
+                update_post_meta($id,'_nesta_prices',array_merge($saved_prices,['day'=>3000,'week'=>16000,'month'=>48000]));
+            }
+            if ($capacity && (int)get_post_meta($id,'_nesta_capacity',true)<=0) update_post_meta($id,'_nesta_capacity',$capacity);
+            $saved_capacity = (int)get_post_meta($id,'_nesta_capacity',true);
+            if ($saved_capacity>0 && (int)get_post_meta($id,'_nesta_available_spaces',true)<=0) update_post_meta($id,'_nesta_available_spaces',$saved_capacity);
+            $saved_hours = get_post_meta($id,'_nesta_operating_hours',true);
+            if ($capacity && (!$saved_hours || $saved_hours==='9:00 AM – 5:00 PM')) update_post_meta($id,'_nesta_operating_hours','8:00 AM – 6:00 PM');
+            $saved_closed_days = (array)get_post_meta($id,'_nesta_closed_days',true);
+            if ($capacity && !$saved_closed_days) update_post_meta($id,'_nesta_closed_days',[0]);
         }
     }
 
