@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.6.3
+ * Version: 0.6.4
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.6.3';
+    const VERSION = '0.6.4';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -521,7 +521,7 @@ final class Nesta_Workspace_Booking {
                   </div>
                   <div class="nesta-field"><label for="nesta_start_date">Date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
                   <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" required><small class="nesta-duration-label">1 day</small></div>
-                  <div class="nesta-field nesta-hour-fields" hidden><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true"><small>Based on your selected start time and duration.</small></div>
+                  <div class="nesta-field nesta-hour-fields" hidden><div class="nesta-hour-time-field"><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"></div><div class="nesta-hour-time-field"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true"></div><small class="nesta-hour-help">End time is calculated automatically from your start time and duration.</small></div>
                   <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
                   <div class="nesta-coupon"><label for="nesta_coupon_code">Got a coupon?</label><div class="nesta-coupon-row"><input id="nesta_coupon_code" type="text" name="coupon_code" placeholder="Enter coupon code"><button type="button" class="nesta-coupon-apply">Apply</button></div><small class="nesta-coupon-message" aria-live="polite"></small></div>
                   <div class="nesta-summary"><h3>Booking Summary</h3><dl><div><dt>Space:</dt><dd><?php echo esc_html(get_the_title($package_id)); ?></dd></div><div><dt>Plan:</dt><dd data-summary-plan><?php echo esc_html($first_period ? ($plan_titles[$first_period] ?? ucfirst($first_period).' Plan') : 'Please select a plan'); ?></dd></div><div><dt>Start Date:</dt><dd data-summary-start>--</dd></div><div><dt>End Date:</dt><dd data-summary-end>--</dd></div><div class="nesta-discount-row" hidden><dt>Discount:</dt><dd data-summary-discount>₦0</dd></div><div class="nesta-summary-total"><dt>Total:</dt><dd data-summary-total>₦<?php echo esc_html(number_format_i18n($first_period ? (float)($prices[$first_period] ?? 0) : 0)); ?></dd></div></dl></div>
@@ -531,7 +531,7 @@ final class Nesta_Workspace_Booking {
                   <div class="nesta-checkout-modal" hidden aria-hidden="true">
                     <div class="nesta-checkout-backdrop" data-checkout-close></div>
                     <div class="nesta-checkout-panel" role="dialog" aria-modal="true" aria-labelledby="nesta-checkout-title">
-                      <button type="button" class="nesta-checkout-close" data-checkout-close aria-label="Close checkout">×</button>
+                      <button type="button" class="nesta-checkout-close" data-checkout-close aria-label="Back to booking"><span aria-hidden="true">×</span><span class="nesta-checkout-close-label">Back to booking</span></button>
                       <div class="nesta-checkout-heading"><span>SECURE CHECKOUT</span><h2 id="nesta-checkout-title">Complete your booking</h2><p>Your space is almost yours. Enter your details to continue to secure payment.</p><div class="nesta-checkout-progress" aria-label="Checkout progress"><div><span>Details</span><span>Payment</span></div><i><b></b></i></div></div>
                   <div class="nesta-customer-checkout-fields">
                     <div class="nesta-field"><label for="nesta_customer_name">Full name</label><input id="nesta_customer_name" name="customer_name" autocomplete="name" data-checkout-required></div>
