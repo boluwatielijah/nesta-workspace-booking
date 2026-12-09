@@ -56,21 +56,21 @@
     let selectedDateAvailable = null;
     const submit = form.querySelector('button[type="submit"]');
     const modal = form.closest('.nesta-booking-modal');
-    const receiptPanel = (modal || form.parentElement) ? (modal ? modal.querySelector('.nesta-receipt') : form.parentElement.querySelector('.nesta-receipt')) : null;
-    const receiptModal = form.parentElement ? form.parentElement.querySelector('.nesta-receipt-modal') : null;
+    const checkoutModal = form.querySelector('.nesta-checkout-modal');
+    const receiptModal = checkoutModal;
+    const receiptPanel = checkoutModal ? checkoutModal.querySelector('.nesta-receipt') : null;
     if (receiptModal && receiptModal.dataset.closeBound !== '1') {
       receiptModal.dataset.closeBound = '1';
       const closeReceipt = () => {
         receiptModal.hidden = true;
         receiptModal.setAttribute('aria-hidden', 'true');
-        document.body.classList.remove('nesta-receipt-open');
+        receiptModal.classList.remove('is-processing', 'is-receipt');
+        document.body.classList.remove('nesta-checkout-open', 'nesta-receipt-open');
       };
       const closeButton = receiptModal.querySelector('.nesta-receipt-close');
       if (closeButton) closeButton.addEventListener('click', closeReceipt);
-      const backdrop = receiptModal.querySelector('.nesta-receipt-backdrop');
-      if (backdrop) backdrop.addEventListener('click', closeReceipt);
       document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !receiptModal.hidden) closeReceipt();
+        if (event.key === 'Escape' && !receiptModal.hidden && receiptModal.classList.contains('is-receipt')) closeReceipt();
       });
     }
     let unitPrice = 0;
@@ -189,7 +189,6 @@
       });
     });
 
-    const checkoutModal = form.querySelector('.nesta-checkout-modal');
     const openCheckout = form.querySelector('.nesta-open-checkout');
     const setCheckoutOpen = isOpen => {
       if (!checkoutModal) return;
@@ -199,7 +198,8 @@
     };
     const reopenCheckoutForRetry = text => {
       hidePaymentProcessing();
-      if (receiptModal) { receiptModal.hidden = true; receiptModal.setAttribute('aria-hidden', 'true'); document.body.classList.remove('nesta-receipt-open'); }
+      if (receiptPanel) receiptPanel.hidden = true;
+      if (checkoutModal) checkoutModal.classList.remove('is-receipt');
       setCheckoutOpen(true);
       const feedbackText = text || 'Your booking is still awaiting payment. You can try again or check the payment status.';
       const pendingFeedback = /still being confirmed|check the same transaction|awaiting confirmation/i.test(feedbackText);
@@ -271,9 +271,9 @@
         progress.hidden = false;
       }
       if (receiptPanel) receiptPanel.hidden = true;
-      receiptModal.hidden = false;
-      receiptModal.setAttribute('aria-hidden', 'false');
-      document.body.classList.add('nesta-receipt-open');
+      checkoutModal.classList.remove('is-receipt');
+      checkoutModal.classList.add('is-processing');
+      setCheckoutOpen(true);
       const close = receiptModal.querySelector('.nesta-receipt-close');
       if (close) close.hidden = true;
     };
@@ -282,8 +282,7 @@
       if (!receiptModal) return;
       const progress = receiptModal.querySelector('.nesta-payment-processing');
       if (progress) progress.hidden = true;
-      const close = receiptModal.querySelector('.nesta-receipt-close');
-      if (close) close.hidden = false;
+      checkoutModal.classList.remove('is-processing');
     };
 
     const renderReceipt = receipt => {
@@ -317,14 +316,11 @@
       }
       const download = receiptPanel.querySelector('.nesta-download-receipt');
       if (download) download.dataset.reference = receipt.reference;
-      form.hidden = true;
-      setCheckoutOpen(false);
+      hidePaymentProcessing();
+      checkoutModal.classList.remove('is-processing');
+      checkoutModal.classList.add('is-receipt');
       receiptPanel.hidden = false;
-      if (receiptModal) {
-        receiptModal.hidden = false;
-        receiptModal.setAttribute('aria-hidden', 'false');
-        document.body.classList.add('nesta-receipt-open');
-      }
+      setCheckoutOpen(true);
       if (message) message.textContent = '';
       if (modal) {
         const panel = modal.querySelector('.nesta-booking-modal-panel');
@@ -404,12 +400,12 @@
       if (pendingPaymentReference) {
         submit.disabled = true;
         submit.textContent = 'Checking payment…';
-        showPaymentProcessing('We are checking your payment securely with Paystack. Please wait here; you will not be charged again.');
+        showPaymentProcessing('Checking your payment securely. Please wait; you will not be charged again.');
         try {
           const complete = await verifyPayment(pendingPaymentReference);
           if (complete) return;
           if (window.PaystackPop && pendingAccessCode) {
-            setCheckoutOpen(false);
+            hidePaymentProcessing();
             const popup = new PaystackPop();
             popup.resumeTransaction(pendingAccessCode, {
               onSuccess: () => { showPaymentProcessing(); pollPayment(pendingPaymentReference, 0); },
@@ -419,7 +415,7 @@
               }
         } catch (error) {
           hidePaymentProcessing();
-          if (receiptModal) { receiptModal.hidden = true; receiptModal.setAttribute('aria-hidden', 'true'); document.body.classList.remove('nesta-receipt-open'); }
+          hidePaymentProcessing();
           if (message) message.textContent = error.message;
         } finally {
           if ((!receiptPanel || receiptPanel.hidden) && (!checkoutModal || !checkoutModal.hidden)) {
@@ -468,8 +464,8 @@
       else delete payload.coupon_code;
       submit.disabled = true;
       if (checkoutModal) checkoutModal.classList.add('is-processing');
-      submit.textContent = 'Preparing secure checkout…';
-      if (message) message.textContent = 'Checking availability and preparing your reservation…';
+      submit.textContent = 'Processing…';
+      showPaymentProcessing('Securing your reservation and preparing payment…');
       try {
         const response = await fetch(NestaWSB.restUrl + 'bookings', {
           method: 'POST',
@@ -479,6 +475,7 @@
         const result = await readJsonResponse(response, 'Booking submission');
         if (!response.ok) throw new Error(result.message || 'Unable to create booking.');
         if (!result.payment || !result.payment.access_code) {
+          hidePaymentProcessing();
           if (message) message.textContent = result.message + ' Reference: ' + result.booking_ref + '. Amount due: ₦' + money(result.total) + '.';
           submit.disabled = false;
           submit.textContent = 'Submit booking request';
@@ -487,10 +484,9 @@
         pendingPaymentReference = result.payment.reference;
         pendingAccessCode = result.payment.access_code;
         if (!window.PaystackPop) throw new Error('Secure checkout could not load. Your booking reference is saved; please refresh the page and use Check payment status.');
-        if (message) message.textContent = 'Opening secure Paystack checkout…';
-        // Close our details dialog before Paystack opens its own overlay.
-        // This prevents two stacked modals and keeps Paystack's payment controls accessible.
-        setCheckoutOpen(false);
+        hidePaymentProcessing();
+        // Keep the same Nesta checkout modal open while Paystack displays its
+        // secure hosted payment interface above it.
         const popup = new PaystackPop();
         popup.resumeTransaction(result.payment.access_code, {
           onSuccess: () => { showPaymentProcessing(); pollPayment(result.payment.reference, 0); },
