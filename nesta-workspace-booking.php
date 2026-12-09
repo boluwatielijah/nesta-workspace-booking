@@ -1071,6 +1071,7 @@ final class Nesta_Workspace_Booking {
         $row = (object)[
             'booking_ref'=>$booking->booking_ref,'customer_name'=>$booking->customer_name,'customer_email'=>$booking->customer_email,
             'customer_phone'=>$booking->customer_phone,'package_id'=>$booking->package_id,'period'=>$booking->period,'duration'=>$booking->duration,
+            'start_time'=>$booking->start_time,'end_time'=>$booking->end_time,
             'start_date'=>$booking->start_date,'end_date'=>$booking->end_date,'booking_amount'=>$booking->amount,
             'gateway_transaction_id'=>$payment ? $payment->gateway_transaction_id : ''
         ];
