@@ -823,3 +823,53 @@ body.nesta-receipt-open{overflow:hidden}
     border-radius:20px;
   }
 }
+
+
+/* 0.6.7 — one continuous checkout modal for details, payment status and receipt */
+.nesta-package-page-shell .nesta-checkout-panel{
+  display:flex;flex-direction:column;justify-content:flex-start;
+  width:min(100%,620px);min-height:min(560px,82vh);
+  max-height:min(90vh,850px);overflow-y:auto;overscroll-behavior:contain;
+}
+.nesta-package-page-shell .nesta-checkout-modal.is-processing .nesta-checkout-heading,
+.nesta-package-page-shell .nesta-checkout-modal.is-processing .nesta-customer-checkout-fields,
+.nesta-package-page-shell .nesta-checkout-modal.is-processing .nesta-pay-submit,
+.nesta-package-page-shell .nesta-checkout-modal.is-processing .nesta-modal-message,
+.nesta-package-page-shell .nesta-checkout-modal.is-processing .nesta-secure-note,
+.nesta-package-page-shell .nesta-checkout-modal.is-receipt .nesta-checkout-heading,
+.nesta-package-page-shell .nesta-checkout-modal.is-receipt .nesta-customer-checkout-fields,
+.nesta-package-page-shell .nesta-checkout-modal.is-receipt .nesta-pay-submit,
+.nesta-package-page-shell .nesta-checkout-modal.is-receipt .nesta-modal-message,
+.nesta-package-page-shell .nesta-checkout-modal.is-receipt .nesta-secure-note{display:none!important}
+.nesta-package-page-shell .nesta-checkout-modal.is-processing .nesta-payment-processing{display:flex!important}
+.nesta-package-page-shell .nesta-checkout-modal.is-receipt .nesta-receipt{display:block!important}
+.nesta-package-page-shell .nesta-payment-processing{
+  width:100%;max-width:none;flex:1;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;min-height:330px;padding:32px 20px;
+  background:#fff;box-shadow:none;border-radius:0
+}
+.nesta-package-page-shell .nesta-checkout-modal .nesta-receipt{
+  width:100%;max-width:none;margin:0;padding:20px 0 0;
+  border:0;border-radius:0;box-shadow:none
+}
+.nesta-package-page-shell .nesta-checkout-modal .nesta-receipt-close{
+  position:absolute;top:16px;right:18px;z-index:5;width:40px;height:40px;
+  border:1px solid #e5e8df;border-radius:50%;background:#f7f8f4;color:#35392c;
+  font-size:24px;line-height:1;cursor:pointer
+}
+.nesta-package-page-shell .nesta-checkout-modal.is-processing .nesta-checkout-close,
+.nesta-package-page-shell .nesta-checkout-modal.is-receipt .nesta-checkout-close{display:none}
+.nesta-package-page-shell .nesta-checkout-modal .nesta-receipt-details dl{max-height:36vh;overflow:auto}
+@media(max-width:767px){
+  .nesta-package-page-shell .nesta-checkout-modal{padding:12px;align-items:center}
+  .nesta-package-page-shell .nesta-checkout-panel{
+    width:100%;min-height:min(540px,calc(100dvh - 24px));
+    max-height:calc(100dvh - 24px);padding:28px 20px 24px;
+    border-radius:20px;overflow-y:auto
+  }
+  .nesta-package-page-shell .nesta-checkout-modal .nesta-receipt{padding:22px 0 0}
+}
+@media(prefers-reduced-motion:reduce){
+  .nesta-package-page-shell .nesta-processing-spinner,
+  .nesta-package-page-shell .nesta-processing-progress span{animation:none}
+}
