@@ -300,6 +300,8 @@
           ['Email', receipt.customer_email],
           ['Space', receipt.package],
           ['Plan', receipt.plan],
+          ['Duration', receipt.duration_label || (receipt.duration + ' ' + (receipt.duration === 1 ? 'unit' : 'units'))],
+          ...(receipt.time ? [['Time', receipt.time]] : []),
           ['Start date', formatDate(receipt.start_date)],
           ['End date', formatDate(receipt.end_date)],
           ['Payment method', receipt.gateway],
