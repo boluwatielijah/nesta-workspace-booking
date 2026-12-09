@@ -283,6 +283,8 @@
       const progress = receiptModal.querySelector('.nesta-payment-processing');
       if (progress) progress.hidden = true;
       checkoutModal.classList.remove('is-processing');
+      const close = receiptModal.querySelector('.nesta-receipt-close');
+      if (close) close.hidden = false;
     };
 
     const renderReceipt = receipt => {
@@ -322,10 +324,8 @@
       receiptPanel.hidden = false;
       setCheckoutOpen(true);
       if (message) message.textContent = '';
-      if (modal) {
-        const panel = modal.querySelector('.nesta-booking-modal-panel');
-        if (panel) panel.scrollTop = 0;
-      }
+      const panel = checkoutModal.querySelector('.nesta-checkout-panel');
+      if (panel) panel.scrollTop = 0;
     };
 
     const downloadButton = receiptPanel && receiptPanel.querySelector('.nesta-download-receipt');
@@ -414,7 +414,6 @@
             });
               }
         } catch (error) {
-          hidePaymentProcessing();
           hidePaymentProcessing();
           if (message) message.textContent = error.message;
         } finally {
