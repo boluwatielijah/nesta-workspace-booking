@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.6.5
+ * Version: 0.6.6
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.6.5';
+    const VERSION = '0.6.6';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -541,7 +541,7 @@ final class Nesta_Workspace_Booking {
                       <?php if ($paystack_ready): ?><select id="nesta_payment_gateway" name="payment_gateway" data-checkout-required><option value="paystack">Paystack <?php echo !empty($settings['paystack_test']) ? '(Test mode)' : ''; ?></option></select><?php else: ?><p class="nesta-payment-unavailable">Online payment is not configured yet. Please contact Nesta to complete your reservation.</p><?php endif; ?>
                     </div>
                   </div>
-                  <button class="nesta-button nesta-booking-submit nesta-pay-submit" type="submit">Pay securely</button>
+                  <button class="nesta-button nesta-booking-submit nesta-pay-submit" type="submit">Make Payment</button>
                   <div class="nesta-booking-message nesta-modal-message" role="status" aria-live="polite"></div>
                   <p class="nesta-secure-note">Your reservation is confirmed only after payment has been verified.</p>
                     </div>
