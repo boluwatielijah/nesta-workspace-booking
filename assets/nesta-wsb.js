@@ -1,4 +1,18 @@
 (function () {
+  // WordPress REST errors should be JSON, but PHP fatals, proxy errors and
+  // empty responses can otherwise surface as the unhelpful JSON parse error.
+  const readJsonResponse = async (response, action) => {
+    const raw = await response.text();
+    if (!raw.trim()) {
+      throw new Error(action + ': the server returned an empty response (HTTP ' + response.status + '). Please check the WordPress REST API and PHP error log.');
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      const preview = raw.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
+      throw new Error(action + ': the server returned an invalid response (HTTP ' + response.status + '). ' + (preview || 'Please check the WordPress REST API and PHP error log.'));
+    }
+  };
   const money = value => new Intl.NumberFormat('en-NG', { maximumFractionDigits: 0 }).format(Math.max(0, Number(value) || 0));
   const formatDate = value => {
     if (!value) return '--';
@@ -127,7 +141,7 @@
       if (availabilityMessage) availabilityMessage.textContent = 'Checking date availability…';
       try {
         const url = NestaWSB.restUrl + 'availability?package_id=' + encodeURIComponent(form.dataset.package) + '&date=' + encodeURIComponent(start.value);
-        const response = await fetch(url); const result = await response.json();
+        const response = await fetch(url); const result = await readJsonResponse(response, 'Availability check');
         if (!response.ok) throw new Error(result.message || 'Could not check availability.');
         selectedDateAvailable = !!result.available;
         if (availabilityMessage) { availabilityMessage.textContent = result.available ? 'This start date is available.' : (result.reason || result.holiday || 'This date is unavailable.'); availabilityMessage.classList.toggle('is-error', !result.available); availabilityMessage.classList.toggle('is-success', !!result.available); }
@@ -233,7 +247,7 @@
       couponButton.disabled = true; couponButton.textContent = 'Checking…';
       try {
         const response = await fetch(NestaWSB.restUrl + 'coupons/validate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, subtotal }) });
-        const result = await response.json();
+        const result = await readJsonResponse(response, 'Coupon validation');
         if (!response.ok) throw new Error(result.message || 'Coupon could not be applied.');
         discount = Number(result.discount || 0); appliedCoupon = code;
         if (couponMessage) { couponMessage.textContent = result.message || 'Coupon applied.'; couponMessage.className = 'nesta-coupon-message is-success'; }
@@ -328,7 +342,7 @@
         downloadButton.textContent = 'Preparing PDF…';
         try {
           const response = await fetch(NestaWSB.restUrl + 'receipts/' + encodeURIComponent(reference), { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
-          const result = await response.json();
+          const result = await readJsonResponse(response, 'Receipt download');
           if (!response.ok || !result.content) throw new Error(result.message || 'Could not prepare the receipt.');
           const binary = atob(result.content);
           const bytes = new Uint8Array(binary.length);
@@ -357,7 +371,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reference })
       });
-      const result = await response.json();
+      const result = await readJsonResponse(response, 'Payment verification');
       if (response.ok && result.success && result.receipt) {
         renderReceipt(result.receipt);
         return true;
@@ -429,7 +443,7 @@
         if (!available) { if (message) message.textContent = 'Please select an available start date.'; return; }
         checkoutFields.hidden = false;
         checkoutFields.querySelectorAll('[data-checkout-required]').forEach(field => { field.required = true; });
-        submit.textContent = 'Pay securely';
+        submit.textContent = 'Make Payment';
         if (message) message.textContent = 'Enter your contact details and choose your payment method to continue.';
         const firstField = checkoutFields.querySelector('input,select');
         if (firstField) firstField.focus();
@@ -462,7 +476,7 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
-        const result = await response.json();
+        const result = await readJsonResponse(response, 'Booking submission');
         if (!response.ok) throw new Error(result.message || 'Unable to create booking.');
         if (!result.payment || !result.payment.access_code) {
           if (message) message.textContent = result.message + ' Reference: ' + result.booking_ref + '. Amount due: ₦' + money(result.total) + '.';
@@ -487,7 +501,7 @@
         if (checkoutModal) checkoutModal.classList.remove('is-processing');
         if (message) message.textContent = error.message;
         submit.disabled = false;
-        submit.textContent = pendingPaymentReference ? 'Check payment status' : 'Pay securely';
+        submit.textContent = pendingPaymentReference ? 'Check payment status' : 'Make Payment';
       }
     });
     calculate();
