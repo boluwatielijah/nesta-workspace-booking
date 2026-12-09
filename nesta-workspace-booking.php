@@ -544,31 +544,26 @@ final class Nesta_Workspace_Booking {
                   <button class="nesta-button nesta-booking-submit nesta-pay-submit" type="submit">Make Payment</button>
                   <div class="nesta-booking-message nesta-modal-message" role="status" aria-live="polite"></div>
                   <p class="nesta-secure-note">Your reservation is confirmed only after payment has been verified.</p>
-                    </div>
-                  </div>
-                </form>
-                <div class="nesta-receipt-modal" hidden aria-hidden="true">
-                  <div class="nesta-receipt-backdrop"></div>
                   <div class="nesta-payment-processing" hidden role="status" aria-live="polite">
                     <span class="nesta-processing-spinner" aria-hidden="true"></span>
-                    <p class="nesta-processing-eyebrow">PAYMENT RECEIVED</p>
+                    <p class="nesta-processing-eyebrow">SECURE PAYMENT</p>
                     <h2>Confirming your booking</h2>
                     <p class="nesta-processing-message">We're securely verifying your payment with Paystack. Please keep this window open.</p>
                     <div class="nesta-processing-progress"><span></span></div>
                     <small>This usually takes a few seconds. Please don't pay again.</small>
                   </div>
-                  <div class="nesta-receipt-dialog" role="dialog" aria-modal="true" aria-labelledby="nesta-receipt-title">
+                  <div class="nesta-receipt" hidden>
                     <button type="button" class="nesta-receipt-close" aria-label="Close receipt">×</button>
-                    <div class="nesta-receipt" hidden>
-                      <div class="nesta-receipt-success"><span aria-hidden="true">✓</span><h2 id="nesta-receipt-title">Booking confirmed</h2><p>Your payment has been verified. Your receipt has also been sent to your email address. Present the QR code on your PDF receipt at the front desk for verification.</p></div>
-                      <div class="nesta-receipt-details"></div>
-                      <div class="nesta-receipt-actions">
-                        <button type="button" class="nesta-button nesta-download-receipt">Download receipt (PDF)</button>
-                        <a class="nesta-button nesta-book-another" href="<?php echo esc_url(get_post_type_archive_link('nesta_package')); ?>">Explore our space</a>
-                      </div>
+                    <div class="nesta-receipt-success"><span aria-hidden="true">✓</span><h2 id="nesta-receipt-title">Booking confirmed</h2><p>Your payment has been verified. Your receipt has also been sent to your email address. Present the QR code on your PDF receipt at the front desk for verification.</p></div>
+                    <div class="nesta-receipt-details"></div>
+                    <div class="nesta-receipt-actions">
+                      <button type="button" class="nesta-button nesta-download-receipt">Download receipt (PDF)</button>
+                      <a class="nesta-button nesta-book-another" href="<?php echo esc_url(get_post_type_archive_link('nesta_package')); ?>">Explore our space</a>
                     </div>
                   </div>
-                </div>
+                    </div>
+                  </div>
+                </form>
               </section>
             </aside>
           </div>
