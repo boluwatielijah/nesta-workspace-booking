@@ -9,7 +9,7 @@
     try {
       return JSON.parse(raw);
     } catch (error) {
-      const preview = raw.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
+      const preview = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
       throw new Error(action + ': the server returned an invalid response (HTTP ' + response.status + '). ' + (preview || 'Please check the WordPress REST API and PHP error log.'));
     }
   };
