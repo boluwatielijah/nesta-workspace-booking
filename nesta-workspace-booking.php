@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.6.7
+ * Version: 0.6.8
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.6.7';
+    const VERSION = '0.6.8';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -410,6 +410,18 @@ final class Nesta_Workspace_Booking {
 
     private function period_label($period) { $labels = ['hour'=>'Per hour','day'=>'Per day','week'=>'Per week','month'=>'Per month']; return $labels[$period] ?? ucfirst($period); }
 
+    private function booking_duration_label($period, $duration) {
+        $duration = max(1, (int) $duration);
+        $units = ['hour'=>'hour', 'day'=>'day', 'week'=>'week', 'month'=>'month'];
+        $unit = $units[$period] ?? 'unit';
+        return $duration . ' ' . $unit . ($duration === 1 ? '' : 's');
+    }
+
+    private function booking_time_label($start_time, $end_time) {
+        if (!$start_time || !$end_time) return '';
+        return date_i18n('g:i A', strtotime($start_time)) . ' – ' . date_i18n('g:i A', strtotime($end_time));
+    }
+
     public function single_package_template($template) {
         if (is_singular('nesta_package')) {
             $plugin_template = plugin_dir_path(__FILE__) . 'templates/single-nesta-package.php';
@@ -768,7 +780,7 @@ final class Nesta_Workspace_Booking {
         $payment_table = $wpdb->prefix.'nesta_payments';
         $booking_table = $wpdb->prefix.'nesta_bookings';
         $row = $wpdb->get_row($wpdb->prepare(
-            "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.coupon_code,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+            "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.start_time,b.end_time,b.coupon_code,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
              FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s AND p.gateway='paystack' LIMIT 1",
             $reference
         ));
@@ -802,7 +814,7 @@ final class Nesta_Workspace_Booking {
                 if ($coupon) update_post_meta($coupon->ID,'_nesta_coupon_used',(int)get_post_meta($coupon->ID,'_nesta_coupon_used',true)+1);
             }
             $fresh = $wpdb->get_row($wpdb->prepare(
-                "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+                "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.start_time,b.end_time,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
                  FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s LIMIT 1",
                 $reference
             ));
@@ -810,7 +822,7 @@ final class Nesta_Workspace_Booking {
             $row = $fresh;
         } else {
             $row = $wpdb->get_row($wpdb->prepare(
-                "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+                "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.start_time,b.end_time,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
                  FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s LIMIT 1",
                 $reference
             ));
@@ -827,6 +839,8 @@ final class Nesta_Workspace_Booking {
             'package'=>get_the_title($row->package_id),
             'plan'=>ucfirst($row->period).' plan',
             'duration'=>(int)$row->duration,
+            'duration_label'=>$this->booking_duration_label($row->period, $row->duration),
+            'time'=>$this->booking_time_label($row->start_time ?? null, $row->end_time ?? null),
             'start_date'=>$row->start_date,
             'end_date'=>$row->end_date,
             'amount'=>number_format_i18n(((int)$row->booking_amount)/100),
@@ -846,7 +860,7 @@ final class Nesta_Workspace_Booking {
         $brand_header = $logo_url
             ? '<img src="'.esc_url($logo_url).'" alt="Nesta Workspace" style="display:block;max-width:190px;max-height:64px;width:auto;height:auto;object-fit:contain">'
             : '<strong style="font-size:24px;letter-spacing:-.5px;color:#fff">nesta</strong>';
-        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:26px 28px;background:#52593a;color:#fff">'.$brand_header.'<p style="margin:12px 0 0;color:#fff">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Dates</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_date'].' – '.$receipt['end_date']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">Your PDF receipt is attached to this email. You can also present its QR code at the front desk for verification.</p><p>We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
+        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:26px 28px;background:#52593a;color:#fff">'.$brand_header.'<p style="margin:12px 0 0;color:#fff">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Duration</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['duration_label']).'</td></tr>'.(!empty($receipt['time']) ? '<tr><td style="padding:9px;border-bottom:1px solid #eee">Time</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['time']).'</td></tr>' : '').'<tr><td style="padding:9px;border-bottom:1px solid #eee">Dates</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_date'].' – '.$receipt['end_date']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">Your PDF receipt is attached to this email. You can also present its QR code at the front desk for verification.</p><p>We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
         $headers = ['Content-Type: text/html; charset=UTF-8'];
         $pdf = $this->build_receipt_pdf($receipt);
         $tmp = tempnam(function_exists('get_temp_dir') ? get_temp_dir() : sys_get_temp_dir(), 'nesta-receipt-');
@@ -943,6 +957,8 @@ final class Nesta_Workspace_Booking {
             ['Email address',$receipt['customer_email']],
             ['Space',$receipt['package']],
             ['Plan',$receipt['plan']],
+            ['Duration',$receipt['duration_label']],
+            ['Time',$receipt['time'] ?: '—'],
             ['Start date',$receipt['start_date']],
             ['End date',$receipt['end_date']],
             ['Payment method','Paystack'],
@@ -1005,7 +1021,7 @@ final class Nesta_Workspace_Booking {
         global $wpdb;
         $reference = sanitize_text_field($request['reference']);
         $booking = $wpdb->get_row($wpdb->prepare(
-            "SELECT booking_ref,package_id,start_date,end_date,amount,currency,status,payment_status,expires_at FROM {$wpdb->prefix}nesta_bookings WHERE booking_ref=%s LIMIT 1",
+            "SELECT booking_ref,package_id,start_date,end_date,period,duration,start_time,end_time,amount,currency,status,payment_status,expires_at FROM {$wpdb->prefix}nesta_bookings WHERE booking_ref=%s LIMIT 1",
             $reference
         ));
         $verified = $booking && $booking->payment_status === 'paid' && $booking->status === 'confirmed';
@@ -1020,6 +1036,8 @@ final class Nesta_Workspace_Booking {
         $start = $verified ? $booking->start_date : '';
         $end = $verified ? $booking->end_date : '';
         $amount = $verified ? number_format(((float)$booking->amount)/100,2,'.',',') : '';
+        $duration_label = $verified ? $this->booking_duration_label($booking->period, $booking->duration) : '';
+        $time_label = $verified ? $this->booking_time_label($booking->start_time, $booking->end_time) : '';
         $reference_display = $booking ? $booking->booking_ref : $reference;
         $status_color = $status === 'VALID' ? '#23764b' : ($status === 'EXPIRED' ? '#9a6416' : '#a33c32');
         $status_message = $status === 'VALID'
@@ -1036,7 +1054,7 @@ final class Nesta_Workspace_Booking {
         *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:32px 18px;background:#f5f6f1;color:#25291f;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center}.verify-card{width:min(100%,560px);background:#fff;border:1px solid #e5e8df;border-radius:22px;padding:clamp(24px,5vw,42px);box-shadow:0 18px 55px rgba(35,39,22,.09)}.brand{font-size:13px;font-weight:800;letter-spacing:.12em;color:#525c40;text-transform:uppercase}.eyebrow{margin:30px 0 8px;color:#747a6d;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}h1{font-size:clamp(27px,6vw,36px);line-height:1.1;margin:0 0 16px;letter-spacing:-.04em}.status{display:inline-flex;padding:9px 14px;border-radius:99px;background:' . esc_attr($status_color) . '15;color:' . esc_attr($status_color) . ';font-size:12px;font-weight:800;letter-spacing:.08em}.message{font-size:14px;line-height:1.7;color:#606658;margin:18px 0 26px}.details{border-top:1px solid #eceee8}.details div{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid #eceee8;font-size:13px}.details span{color:#777d70}.details strong{text-align:right;overflow-wrap:anywhere}.foot{margin:24px 0 0;color:#858a80;font-size:11px;line-height:1.6}
         </style></head><body><main class="verify-card"><div class="brand">' . $brand . '</div><p class="eyebrow">Secure booking verification</p><h1>Booking verification</h1><span class="status">' . esc_html($status) . '</span><p class="message">' . esc_html($status_message) . '</p><div class="details"><div><span>Booking reference</span><strong>' . esc_html($reference_display) . '</strong></div>';
         if ($verified) {
-            echo '<div><span>Workspace</span><strong>' . esc_html($space) . '</strong></div><div><span>Start date</span><strong>' . esc_html($start) . '</strong></div><div><span>End date</span><strong>' . esc_html($end) . '</strong></div><div><span>Payment</span><strong>PAID · ' . esc_html($booking->currency) . ' ' . esc_html($amount) . '</strong></div>';
+            echo '<div><span>Workspace</span><strong>' . esc_html($space) . '</strong></div><div><span>Booking duration</span><strong>' . esc_html($duration_label) . '</strong></div>' . ($time_label ? '<div><span>Booking time</span><strong>' . esc_html($time_label) . '</strong></div>' : '') . '<div><span>Start date</span><strong>' . esc_html($start) . '</strong></div><div><span>End date</span><strong>' . esc_html($end) . '</strong></div><div><span>Payment</span><strong>PAID · ' . esc_html($booking->currency) . ' ' . esc_html($amount) . '</strong></div>';
         } else {
             echo '<div><span>Payment status</span><strong>Not verified</strong></div>';
         }
@@ -1138,9 +1156,9 @@ final class Nesta_Workspace_Booking {
         header('Content-Disposition: attachment; filename=nesta-bookings-'.current_time('Y-m-d').'.csv');
         $output = fopen('php://output','w');
         fwrite($output,"\xEF\xBB\xBF");
-        fputcsv($output,['Reference','Customer name','Email','Phone','Space','Plan','Start date','End date','Amount (NGN)','Booking status','Payment status','Gateway','Created at']);
+        fputcsv($output,['Reference','Customer name','Email','Phone','Space','Plan','Duration','Start time','End time','Start date','End date','Amount (NGN)','Booking status','Payment status','Gateway','Created at']);
         foreach ($rows as $row) {
-            $values = [$row->booking_ref,$row->customer_name,$row->customer_email,$row->customer_phone,get_the_title($row->package_id),ucfirst($row->period),$row->start_date,$row->end_date,number_format(((int)$row->amount)/100,2,'.',''),$row->status,$row->payment_status,$row->gateway,$row->created_at];
+            $values = [$row->booking_ref,$row->customer_name,$row->customer_email,$row->customer_phone,get_the_title($row->package_id),ucfirst($row->period),$this->booking_duration_label($row->period,$row->duration),$row->start_time ?: '',$row->end_time ?: '',$row->start_date,$row->end_date,number_format(((int)$row->amount)/100,2,'.',''),$row->status,$row->payment_status,$row->gateway,$row->created_at];
             $values = array_map(function($value){ $value=(string)$value; return preg_match('/^[=+@-]/',$value) ? "'".$value : $value; },$values);
             fputcsv($output,$values);
         }
@@ -1188,9 +1206,9 @@ final class Nesta_Workspace_Booking {
             header('Content-Disposition: attachment; filename=nesta-bookings-'.current_time('Y-m-d').'.csv');
             $output = fopen('php://output','w');
             fwrite($output,"\xEF\xBB\xBF");
-            fputcsv($output,['Reference','Customer name','Email','Phone','Space','Plan','Start date','End date','Amount (NGN)','Booking status','Payment status','Gateway','Created at']);
+            fputcsv($output,['Reference','Customer name','Email','Phone','Space','Plan','Duration','Start time','End time','Start date','End date','Amount (NGN)','Booking status','Payment status','Gateway','Created at']);
             foreach ($export_rows as $row) {
-                $values = [$row->booking_ref,$row->customer_name,$row->customer_email,$row->customer_phone,get_the_title($row->package_id),ucfirst($row->period),$row->start_date,$row->end_date,number_format(((int)$row->amount)/100,2,'.',''),$row->status,$row->payment_status,$row->gateway,$row->created_at];
+                $values = [$row->booking_ref,$row->customer_name,$row->customer_email,$row->customer_phone,get_the_title($row->package_id),ucfirst($row->period),$this->booking_duration_label($row->period,$row->duration),$row->start_time ?: '',$row->end_time ?: '',$row->start_date,$row->end_date,number_format(((int)$row->amount)/100,2,'.',''),$row->status,$row->payment_status,$row->gateway,$row->created_at];
                 $values = array_map(function($value){ $value=(string)$value; return preg_match('/^[=+@-]/',$value) ? "'".$value : $value; },$values);
                 fputcsv($output,$values);
             }
@@ -1213,7 +1231,7 @@ final class Nesta_Workspace_Booking {
             $payment_label = ucfirst($r->payment_status);
             $status_class = $r->status==='confirmed' ? 'is-confirmed' : ($r->status==='expired' ? 'is-expired' : 'is-pending');
             $payment_class = $r->payment_status==='paid' ? 'is-paid' : 'is-unpaid';
-            echo '<tr><td><strong>'.esc_html($r->booking_ref).'</strong><br><small>Created '.esc_html(mysql2date('M j, Y · g:i a',$r->created_at)).'</small></td><td><strong>'.esc_html($r->customer_name).'</strong><br><a href="mailto:'.esc_attr($r->customer_email).'">'.esc_html($r->customer_email).'</a><br><small>'.esc_html($r->customer_phone).'</small></td><td>'.esc_html(get_the_title($r->package_id) ?: 'Deleted workspace').'</td><td>'.esc_html(ucfirst($r->period)).($r->duration>1?' · '.esc_html($r->duration).' units':'').'</td><td>'.esc_html($r->start_date).' – '.esc_html($r->end_date).'</td><td><strong>₦'.esc_html(number_format_i18n($r->amount/100)).'</strong></td><td><span class="nesta-admin-status '.esc_attr($status_class).'">'.esc_html($booking_status).'</span></td><td><span class="nesta-admin-status '.esc_attr($payment_class).'">'.esc_html($payment_label).'</span>'.($r->gateway?'<br><small>'.esc_html(ucfirst($r->gateway)).'</small>':'').'</td></tr>';
+            echo '<tr><td><strong>'.esc_html($r->booking_ref).'</strong><br><small>Created '.esc_html(mysql2date('M j, Y · g:i a',$r->created_at)).'</small></td><td><strong>'.esc_html($r->customer_name).'</strong><br><a href="mailto:'.esc_attr($r->customer_email).'">'.esc_html($r->customer_email).'</a><br><small>'.esc_html($r->customer_phone).'</small></td><td>'.esc_html(get_the_title($r->package_id) ?: 'Deleted workspace').'</td><td>'.esc_html(ucfirst($r->period)).'<br><small>'.esc_html($this->booking_duration_label($r->period,$r->duration)).'</small>'.($r->period==='hour' && $r->start_time && $r->end_time ? '<br><small>'.esc_html($this->booking_time_label($r->start_time,$r->end_time)).'</small>' : '').'</td><td>'.esc_html($r->start_date).' – '.esc_html($r->end_date).'</td><td><strong>₦'.esc_html(number_format_i18n($r->amount/100)).'</strong></td><td><span class="nesta-admin-status '.esc_attr($status_class).'">'.esc_html($booking_status).'</span></td><td><span class="nesta-admin-status '.esc_attr($payment_class).'">'.esc_html($payment_label).'</span>'.($r->gateway?'<br><small>'.esc_html(ucfirst($r->gateway)).'</small>':'').'</td></tr>';
         }
         if (!$rows) echo '<tr><td colspan="8">No bookings match these filters. Try clearing a filter or changing your search.</td></tr>';
         echo '</tbody></table></div>';
