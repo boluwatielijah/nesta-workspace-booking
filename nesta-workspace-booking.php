@@ -906,6 +906,8 @@ final class Nesta_Workspace_Booking {
             'time'=>$this->booking_time_label($row->start_time ?? null, $row->end_time ?? null),
             'start_date'=>$row->start_date,
             'end_date'=>$row->end_date,
+            'start_display'=>wp_date('D, M j, y', strtotime($row->start_date)) . ($row->period === 'hour' && !empty($row->start_time) ? ' - ' . date_i18n('g:i A', strtotime($row->start_time)) : ($row->period === 'day' ? ' · ' . (get_post_meta($row->package_id, '_nesta_operating_hours', true) ?: $this->formatted_default_hours()) : '')),
+            'end_display'=>wp_date('D, M j, y', strtotime($row->end_date)) . ($row->period === 'hour' && !empty($row->end_time) ? ' - ' . date_i18n('g:i A', strtotime($row->end_time)) : ($row->period === 'day' ? ' · ' . (get_post_meta($row->package_id, '_nesta_operating_hours', true) ?: $this->formatted_default_hours()) : '')),
             'amount'=>number_format_i18n(((int)$row->booking_amount)/100),
             'currency'=>'NGN',
             'gateway'=>'Paystack',
@@ -923,7 +925,7 @@ final class Nesta_Workspace_Booking {
         $brand_header = $logo_url
             ? '<img src="'.esc_url($logo_url).'" alt="Nesta Workspace" style="display:block;max-width:190px;max-height:64px;width:auto;height:auto;object-fit:contain">'
             : '<strong style="font-size:24px;letter-spacing:-.5px;color:#fff">nesta</strong>';
-        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:26px 28px;background:#52593a;color:#fff">'.$brand_header.'<p style="margin:12px 0 0;color:#fff">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Duration</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['duration_label']).'</td></tr>'.(!empty($receipt['time']) ? '<tr><td style="padding:9px;border-bottom:1px solid #eee">Time</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['time']).'</td></tr>' : '').'<tr><td style="padding:9px;border-bottom:1px solid #eee">Dates</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_date'].' – '.$receipt['end_date']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">Your PDF receipt is attached to this email. You can also present its QR code at the front desk for verification.</p><p>We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
+        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:26px 28px;background:#52593a;color:#fff">'.$brand_header.'<p style="margin:12px 0 0;color:#fff">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Duration</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['duration_label']).'</td></tr>''<tr><td style="padding:9px;border-bottom:1px solid #eee">Start date</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_display']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">End date</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['end_display']).'</td></tr>'<tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">Your PDF receipt is attached to this email. You can also present its QR code at the front desk for verification.</p><p>We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
         $headers = ['Content-Type: text/html; charset=UTF-8'];
         $pdf = $this->build_receipt_pdf($receipt);
         $tmp = tempnam(function_exists('get_temp_dir') ? get_temp_dir() : sys_get_temp_dir(), 'nesta-receipt-');
@@ -1021,9 +1023,8 @@ final class Nesta_Workspace_Booking {
             ['Space',$receipt['package']],
             ['Plan',$receipt['plan']],
             ['Duration',$receipt['duration_label']],
-            ['Time',$receipt['time'] ?: '—'],
-            ['Start date',$receipt['start_date']],
-            ['End date',$receipt['end_date']],
+            ['Start date',$receipt['start_display']],
+            ['End date',$receipt['end_display']],
             ['Payment method','Paystack'],
             ['Transaction ID',$receipt['transaction_id'] ?: 'Verified by Paystack']
         ];
@@ -1096,11 +1097,14 @@ final class Nesta_Workspace_Booking {
         );
         $status = $expired ? 'EXPIRED' : (!$verified ? 'NOT VERIFIED' : 'VALID');
         $space = $verified ? get_the_title((int)$booking->package_id) : '';
-        $start = $verified ? $booking->start_date : '';
-        $end = $verified ? $booking->end_date : '';
+        $start = $verified ? wp_date('D, M j, y', strtotime($booking->start_date)) : '';
+        $end = $verified ? wp_date('D, M j, y', strtotime($booking->end_date)) : '';
         $amount = $verified ? number_format(((float)$booking->amount)/100,2,'.',',') : '';
         $duration_label = $verified ? $this->booking_duration_label($booking->period, $booking->duration) : '';
         $time_label = $verified ? $this->booking_time_label($booking->start_time, $booking->end_time) : '';
+        $operating_hours = $verified && $booking->period === 'day' ? (get_post_meta($booking->package_id, '_nesta_operating_hours', true) ?: $this->formatted_default_hours()) : '';
+        if ($verified && $booking->period === 'hour') { $start .= ' - ' . date_i18n('g:i A', strtotime($booking->start_time)); $end .= ' - ' . date_i18n('g:i A', strtotime($booking->end_time)); }
+        if ($operating_hours) { $start .= ' · ' . $operating_hours; $end .= ' · ' . $operating_hours; }
         $reference_display = $booking ? $booking->booking_ref : $reference;
         $status_color = $status === 'VALID' ? '#23764b' : ($status === 'EXPIRED' ? '#9a6416' : '#a33c32');
         $status_message = $status === 'VALID'
@@ -1117,7 +1121,7 @@ final class Nesta_Workspace_Booking {
         *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:32px 18px;background:#f5f6f1;color:#25291f;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center}.verify-card{width:min(100%,560px);background:#fff;border:1px solid #e5e8df;border-radius:22px;padding:clamp(24px,5vw,42px);box-shadow:0 18px 55px rgba(35,39,22,.09)}.brand{font-size:13px;font-weight:800;letter-spacing:.12em;color:#525c40;text-transform:uppercase}.eyebrow{margin:30px 0 8px;color:#747a6d;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}h1{font-size:clamp(27px,6vw,36px);line-height:1.1;margin:0 0 16px;letter-spacing:-.04em}.status{display:inline-flex;padding:9px 14px;border-radius:99px;background:' . esc_attr($status_color) . '15;color:' . esc_attr($status_color) . ';font-size:12px;font-weight:800;letter-spacing:.08em}.message{font-size:14px;line-height:1.7;color:#606658;margin:18px 0 26px}.details{border-top:1px solid #eceee8}.details div{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-bottom:1px solid #eceee8;font-size:13px}.details span{color:#777d70}.details strong{text-align:right;overflow-wrap:anywhere}.foot{margin:24px 0 0;color:#858a80;font-size:11px;line-height:1.6}
         </style></head><body><main class="verify-card"><div class="brand">' . $brand . '</div><p class="eyebrow">Secure booking verification</p><h1>Booking verification</h1><span class="status">' . esc_html($status) . '</span><p class="message">' . esc_html($status_message) . '</p><div class="details"><div><span>Booking reference</span><strong>' . esc_html($reference_display) . '</strong></div>';
         if ($verified) {
-            echo '<div><span>Workspace</span><strong>' . esc_html($space) . '</strong></div><div><span>Booking duration</span><strong>' . esc_html($duration_label) . '</strong></div>' . ($time_label ? '<div><span>Booking time</span><strong>' . esc_html($time_label) . '</strong></div>' : '') . '<div><span>Start date</span><strong>' . esc_html($start) . '</strong></div><div><span>End date</span><strong>' . esc_html($end) . '</strong></div><div><span>Payment</span><strong>PAID · ' . esc_html($booking->currency) . ' ' . esc_html($amount) . '</strong></div>';
+            echo '<div><span>Workspace</span><strong>' . esc_html($space) . '</strong></div><div><span>Booking duration</span><strong>' . esc_html($duration_label) . '</strong></div>' . '<div><span>Start date</span><strong>' . esc_html($start) . '</strong></div><div><span>End date</span><strong>' . esc_html($end) . '</strong></div><div><span>Payment</span><strong>PAID · ' . esc_html($booking->currency) . ' ' . esc_html($amount) . '</strong></div>';
         } else {
             echo '<div><span>Payment status</span><strong>Not verified</strong></div>';
         }
