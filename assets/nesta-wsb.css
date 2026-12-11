@@ -916,3 +916,8 @@ body.nesta-receipt-open{overflow:hidden}
  .nesta-calendar-day{border-radius:7px;font-size:.8rem}
  .nesta-calendar-legend{gap:8px 12px}
 }
+
+.nesta-icon-input{position:relative;display:flex;align-items:center;min-width:0}
+.nesta-icon-input>svg{position:absolute;left:13px;z-index:1;width:17px;height:17px;fill:none;stroke:#818777;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.nesta-icon-input input{width:100%;min-width:0;padding-left:40px!important}
+.nesta-calendar-field>label{display:block;margin-bottom:9px}
