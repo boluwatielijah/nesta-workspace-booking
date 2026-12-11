@@ -422,6 +422,21 @@ final class Nesta_Workspace_Booking {
         return date_i18n('g:i A', strtotime($start_time)) . ' – ' . date_i18n('g:i A', strtotime($end_time));
     }
 
+    private function booking_schedule_date($booking, $field) {
+        $value = $booking->{$field} ?? '';
+        if (!$value) return '';
+        $label = wp_date('D, M j, y', strtotime($value));
+        if (($booking->period ?? '') === 'hour') {
+            $timeField = $field === 'start_date' ? 'start_time' : 'end_time';
+            $time = $booking->{$timeField} ?? '';
+            if ($time) $label .= ' - ' . date_i18n('g:i A', strtotime($time));
+        } elseif (($booking->period ?? '') === 'day') {
+            $hours = get_post_meta((int)$booking->package_id, '_nesta_operating_hours', true) ?: $this->formatted_default_hours();
+            $label .= ' · ' . $hours;
+        }
+        return $label;
+    }
+
     public function single_package_template($template) {
         if (is_singular('nesta_package')) {
             $plugin_template = plugin_dir_path(__FILE__) . 'templates/single-nesta-package.php';
@@ -539,8 +554,8 @@ final class Nesta_Workspace_Booking {
                   </div>
                   <input id="nesta_start_date" class="nesta-visually-hidden-date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required tabindex="-1" aria-hidden="true">
                   <small class="nesta-availability-message" aria-live="polite">Choose an available date.</small></div>
-                  <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" required><small class="nesta-duration-label">1 day</small></div>
-                  <div class="nesta-field nesta-hour-fields" hidden><div class="nesta-hour-time-field"><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"></div><div class="nesta-hour-time-field"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true"></div><small class="nesta-hour-help">End time is calculated automatically from your start time and duration.</small></div>
+                  <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><div class="nesta-icon-input"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8M8 21h8M12 3v4l4 5-4 5v4"/></svg><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" placeholder="e.g. 1" required></div><small class="nesta-duration-label">1 day</small></div>
+                  <div class="nesta-field nesta-hour-fields" hidden><div class="nesta-hour-time-field"><label for="nesta_start_time">Start time</label><div class="nesta-icon-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><input id="nesta_start_time" type="time" name="start_time" aria-label="Booking start time"></div></div><div class="nesta-hour-time-field"><label for="nesta_end_time">End time</label><div class="nesta-icon-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true" aria-label="Calculated booking end time"></div></div><small class="nesta-hour-help">End time is calculated automatically from your start time and duration.</small></div>
                   <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
                   <div class="nesta-coupon"><label for="nesta_coupon_code">Got a coupon?</label><div class="nesta-coupon-row"><input id="nesta_coupon_code" type="text" name="coupon_code" placeholder="Enter coupon code"><button type="button" class="nesta-coupon-apply">Apply</button></div><small class="nesta-coupon-message" aria-live="polite"></small></div>
                   <div class="nesta-summary"><h3>Booking Summary</h3><dl><div><dt>Space:</dt><dd><?php echo esc_html(get_the_title($package_id)); ?></dd></div><div><dt>Plan:</dt><dd data-summary-plan><?php echo esc_html($first_period ? ($plan_titles[$first_period] ?? ucfirst($first_period).' Plan') : 'Please select a plan'); ?></dd></div><div><dt>Start Date:</dt><dd data-summary-start>--</dd></div><div><dt>End Date:</dt><dd data-summary-end>--</dd></div><div class="nesta-discount-row" hidden><dt>Discount:</dt><dd data-summary-discount>₦0</dd></div><div class="nesta-summary-total"><dt>Total:</dt><dd data-summary-total>₦<?php echo esc_html(number_format_i18n($first_period ? (float)($prices[$first_period] ?? 0) : 0)); ?></dd></div></dl></div>
@@ -640,8 +655,8 @@ final class Nesta_Workspace_Booking {
             $maxEnd, $first->format('Y-m-d'), $package
         ));
         $bookings = $wpdb->get_results($wpdb->prepare(
-            "SELECT start_date,end_date,quantity,status,expires_at FROM {$wpdb->prefix}nesta_bookings WHERE start_date<=%s AND end_date>=%s AND (status='confirmed' OR (status='pending_payment' AND expires_at>%s))",
-            $maxEnd, $first->format('Y-m-d'), current_time('mysql')
+            "SELECT start_date,end_date,quantity,status,expires_at FROM {$wpdb->prefix}nesta_bookings WHERE package_id=%d AND start_date<=%s AND end_date>=%s AND (status='confirmed' OR (status='pending_payment' AND expires_at>%s))",
+            $package, $maxEnd, $first->format('Y-m-d'), current_time('mysql')
         ));
         $days = [];
         for ($cursor = $first; $cursor <= $last; $cursor = $cursor->modify('+1 day')) {
@@ -906,8 +921,8 @@ final class Nesta_Workspace_Booking {
             'time'=>$this->booking_time_label($row->start_time ?? null, $row->end_time ?? null),
             'start_date'=>$row->start_date,
             'end_date'=>$row->end_date,
-            'start_display'=>wp_date('D, M j, y', strtotime($row->start_date)) . ($row->period === 'hour' && !empty($row->start_time) ? ' - ' . date_i18n('g:i A', strtotime($row->start_time)) : ($row->period === 'day' ? ' · ' . (get_post_meta($row->package_id, '_nesta_operating_hours', true) ?: $this->formatted_default_hours()) : '')),
-            'end_display'=>wp_date('D, M j, y', strtotime($row->end_date)) . ($row->period === 'hour' && !empty($row->end_time) ? ' - ' . date_i18n('g:i A', strtotime($row->end_time)) : ($row->period === 'day' ? ' · ' . (get_post_meta($row->package_id, '_nesta_operating_hours', true) ?: $this->formatted_default_hours()) : '')),
+            'start_display'=>$this->booking_schedule_date($row, 'start_date'),
+            'end_display'=>$this->booking_schedule_date($row, 'end_date'),
             'amount'=>number_format_i18n(((int)$row->booking_amount)/100),
             'currency'=>'NGN',
             'gateway'=>'Paystack',
@@ -1097,14 +1112,11 @@ final class Nesta_Workspace_Booking {
         );
         $status = $expired ? 'EXPIRED' : (!$verified ? 'NOT VERIFIED' : 'VALID');
         $space = $verified ? get_the_title((int)$booking->package_id) : '';
-        $start = $verified ? wp_date('D, M j, y', strtotime($booking->start_date)) : '';
-        $end = $verified ? wp_date('D, M j, y', strtotime($booking->end_date)) : '';
+        $start = $verified ? $this->booking_schedule_date($booking, 'start_date') : '';
+        $end = $verified ? $this->booking_schedule_date($booking, 'end_date') : '';
         $amount = $verified ? number_format(((float)$booking->amount)/100,2,'.',',') : '';
         $duration_label = $verified ? $this->booking_duration_label($booking->period, $booking->duration) : '';
         $time_label = $verified ? $this->booking_time_label($booking->start_time, $booking->end_time) : '';
-        $operating_hours = $verified && $booking->period === 'day' ? (get_post_meta($booking->package_id, '_nesta_operating_hours', true) ?: $this->formatted_default_hours()) : '';
-        if ($verified && $booking->period === 'hour') { $start .= ' - ' . date_i18n('g:i A', strtotime($booking->start_time)); $end .= ' - ' . date_i18n('g:i A', strtotime($booking->end_time)); }
-        if ($operating_hours) { $start .= ' · ' . $operating_hours; $end .= ' · ' . $operating_hours; }
         $reference_display = $booking ? $booking->booking_ref : $reference;
         $status_color = $status === 'VALID' ? '#23764b' : ($status === 'EXPIRED' ? '#9a6416' : '#a33c32');
         $status_message = $status === 'VALID'
@@ -1299,7 +1311,7 @@ final class Nesta_Workspace_Booking {
             $payment_label = ucfirst($r->payment_status);
             $status_class = $r->status==='confirmed' ? 'is-confirmed' : ($r->status==='expired' ? 'is-expired' : 'is-pending');
             $payment_class = $r->payment_status==='paid' ? 'is-paid' : 'is-unpaid';
-            echo '<tr><td><strong>'.esc_html($r->booking_ref).'</strong><br><small>Created '.esc_html(mysql2date('M j, Y · g:i a',$r->created_at)).'</small></td><td><strong>'.esc_html($r->customer_name).'</strong><br><a href="mailto:'.esc_attr($r->customer_email).'">'.esc_html($r->customer_email).'</a><br><small>'.esc_html($r->customer_phone).'</small></td><td>'.esc_html(get_the_title($r->package_id) ?: 'Deleted workspace').'</td><td>'.esc_html(ucfirst($r->period)).'<br><small>'.esc_html($this->booking_duration_label($r->period,$r->duration)).'</small>'.($r->period==='hour' && $r->start_time && $r->end_time ? '<br><small>'.esc_html($this->booking_time_label($r->start_time,$r->end_time)).'</small>' : '').'</td><td>'.esc_html($r->start_date).' – '.esc_html($r->end_date).'</td><td><strong>₦'.esc_html(number_format_i18n($r->amount/100)).'</strong></td><td><span class="nesta-admin-status '.esc_attr($status_class).'">'.esc_html($booking_status).'</span></td><td><span class="nesta-admin-status '.esc_attr($payment_class).'">'.esc_html($payment_label).'</span>'.($r->gateway?'<br><small>'.esc_html(ucfirst($r->gateway)).'</small>':'').'</td></tr>';
+            echo '<tr><td><strong>'.esc_html($r->booking_ref).'</strong><br><small>Created '.esc_html(mysql2date('M j, Y · g:i a',$r->created_at)).'</small></td><td><strong>'.esc_html($r->customer_name).'</strong><br><a href="mailto:'.esc_attr($r->customer_email).'">'.esc_html($r->customer_email).'</a><br><small>'.esc_html($r->customer_phone).'</small></td><td>'.esc_html(get_the_title($r->package_id) ?: 'Deleted workspace').'</td><td>'.esc_html(ucfirst($r->period)).'<br><small>'.esc_html($this->booking_duration_label($r->period,$r->duration)).'</small>'.($r->period==='hour' && $r->start_time && $r->end_time ? '<br><small>'.esc_html($this->booking_time_label($r->start_time,$r->end_time)).'</small>' : '').'</td><td><small>Start: '.esc_html($this->booking_schedule_date($r,'start_date')).'</small><br><small>End: '.esc_html($this->booking_schedule_date($r,'end_date')).'</small></td><td><strong>₦'.esc_html(number_format_i18n($r->amount/100)).'</strong></td><td><span class="nesta-admin-status '.esc_attr($status_class).'">'.esc_html($booking_status).'</span></td><td><span class="nesta-admin-status '.esc_attr($payment_class).'">'.esc_html($payment_label).'</span>'.($r->gateway?'<br><small>'.esc_html(ucfirst($r->gateway)).'</small>':'').'</td></tr>';
         }
         if (!$rows) echo '<tr><td colspan="8">No bookings match these filters. Try clearing a filter or changing your search.</td></tr>';
         echo '</tbody></table></div>';
