@@ -924,3 +924,5 @@ body.nesta-receipt-open{overflow:hidden}
 
 .nesta-calendar-label{display:flex!important;align-items:center;gap:8px}
 .nesta-calendar-label svg{width:17px;height:17px;fill:none;stroke:var(--nesta-primary);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+/* Keep the stylesheet in the syntax-check run following the PHP receipt fix. */
