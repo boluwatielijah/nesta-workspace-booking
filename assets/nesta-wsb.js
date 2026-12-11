@@ -176,14 +176,15 @@
     const calendarDays = calendar && calendar.querySelector('[data-calendar-days]');
     const calendarPrev = calendar && calendar.querySelector('[data-calendar-prev]');
     const calendarNext = calendar && calendar.querySelector('[data-calendar-next]');
-    let visibleMonth = start && start.value ? new Date(start.value + 'T12:00:00') : new Date();
+    let visibleMonth = start && start.value ? new Date(start.value + 'T12:00:00') : (start && start.min ? new Date(start.min + 'T12:00:00') : new Date());
     visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
     let monthAvailability = {};
     const renderCalendar = async () => {
       if (!calendar || !calendarDays || !calendarMonth) return;
       const monthKey = visibleMonth.getFullYear() + '-' + String(visibleMonth.getMonth()+1).padStart(2,'0');
       calendarMonth.textContent = visibleMonth.toLocaleDateString('en-US',{month:'long',year:'numeric'});
-      if (calendarPrev) calendarPrev.disabled = monthKey <= iso(new Date()).slice(0,7);
+      const minimumDate = start && start.min ? start.min : iso(new Date());
+      if (calendarPrev) calendarPrev.disabled = monthKey <= minimumDate.slice(0,7);
       calendarDays.innerHTML = '<span class="nesta-calendar-loading">Checking availability…</span>';
       try {
         const query = new URLSearchParams({package_id:form.dataset.package,month:monthKey,period:plan ? plan.value : 'day',duration:durationInput ? durationInput.value : '1'});
@@ -194,10 +195,13 @@
         (result.days || []).forEach(item => { monthAvailability[item.date] = item; });
       } catch (error) {
         monthAvailability = {};
+        calendarDays.innerHTML = '<span class="nesta-calendar-loading">Availability could not be loaded. Please refresh and try again.</span>';
+        if (availabilityMessage) availabilityMessage.textContent = 'Calendar availability is temporarily unavailable.';
+        return;
       }
       const firstWeekday = new Date(visibleMonth.getFullYear(),visibleMonth.getMonth(),1).getDay();
       const daysInMonth = new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()+1,0).getDate();
-      const todayKey = iso(new Date());
+      const todayKey = start && start.min ? start.min : iso(new Date());
       let html = '';
       for (let blank=0; blank<firstWeekday; blank++) html += '<span class="nesta-calendar-empty" aria-hidden="true"></span>';
       for (let day=1; day<=daysInMonth; day++) {
@@ -220,7 +224,6 @@
         if (!button || button.disabled || !start) return;
         start.value = button.dataset.calendarDate;
         start.dispatchEvent(new Event('change',{bubbles:true}));
-        renderCalendar();
       });
     }
     if (calendarPrev) calendarPrev.addEventListener('click', () => { visibleMonth = new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()-1,1); renderCalendar(); });
