@@ -921,3 +921,6 @@ body.nesta-receipt-open{overflow:hidden}
 .nesta-icon-input>svg{position:absolute;left:13px;z-index:1;width:17px;height:17px;fill:none;stroke:#818777;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .nesta-icon-input input{width:100%;min-width:0;padding-left:40px!important}
 .nesta-calendar-field>label{display:block;margin-bottom:9px}
+
+.nesta-calendar-label{display:flex!important;align-items:center;gap:8px}
+.nesta-calendar-label svg{width:17px;height:17px;fill:none;stroke:var(--nesta-primary);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
