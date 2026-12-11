@@ -105,6 +105,7 @@
       const selectedDuration = bookingUnits(period, durationInput ? durationInput.value : 1);
       const durationUnit = isHour ? 'hour' : (period === 'week' ? 'week' : (period === 'month' ? 'month' : 'day'));
       if (durationLabel) durationLabel.textContent = selectedDuration + ' ' + durationUnit + (selectedDuration === 1 ? '' : 's');
+      summary('[data-summary-duration]', selectedDuration + ' ' + durationUnit + (selectedDuration === 1 ? '' : 's'));
       if (isHour && startTime && endTime && startTime.value) {
         const [hours, minutes] = startTime.value.split(':').map(Number);
         const totalMinutes = (hours * 60) + minutes + (selectedDuration * 60);
