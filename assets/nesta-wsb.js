@@ -149,20 +149,79 @@
       } catch (error) { selectedDateAvailable = null; if (availabilityMessage) availabilityMessage.textContent = 'Availability will be confirmed before reservation.'; return true; }
     };
 
+    const calendar = form.querySelector('[data-calendar]');
+    const calendarMonth = calendar && calendar.querySelector('[data-calendar-month]');
+    const calendarDays = calendar && calendar.querySelector('[data-calendar-days]');
+    const calendarPrev = calendar && calendar.querySelector('[data-calendar-prev]');
+    const calendarNext = calendar && calendar.querySelector('[data-calendar-next]');
+    let visibleMonth = start && start.value ? new Date(start.value + 'T12:00:00') : new Date();
+    visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
+    let monthAvailability = {};
+    const renderCalendar = async () => {
+      if (!calendar || !calendarDays || !calendarMonth) return;
+      const monthKey = visibleMonth.getFullYear() + '-' + String(visibleMonth.getMonth()+1).padStart(2,'0');
+      calendarMonth.textContent = visibleMonth.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+      if (calendarPrev) calendarPrev.disabled = monthKey <= iso(new Date()).slice(0,7);
+      calendarDays.innerHTML = '<span class="nesta-calendar-loading">Checking availability…</span>';
+      try {
+        const query = new URLSearchParams({package_id:form.dataset.package,month:monthKey,period:plan ? plan.value : 'day',duration:durationInput ? durationInput.value : '1'});
+        const response = await fetch(NestaWSB.restUrl + 'availability/month?' + query.toString());
+        const result = await readJsonResponse(response,'Calendar availability');
+        if (!response.ok) throw new Error(result.message || 'Could not load availability.');
+        monthAvailability = {};
+        (result.days || []).forEach(item => { monthAvailability[item.date] = item; });
+      } catch (error) {
+        monthAvailability = {};
+      }
+      const firstWeekday = new Date(visibleMonth.getFullYear(),visibleMonth.getMonth(),1).getDay();
+      const daysInMonth = new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()+1,0).getDate();
+      const todayKey = iso(new Date());
+      let html = '';
+      for (let blank=0; blank<firstWeekday; blank++) html += '<span class="nesta-calendar-empty" aria-hidden="true"></span>';
+      for (let day=1; day<=daysInMonth; day++) {
+        const date = iso(new Date(visibleMonth.getFullYear(),visibleMonth.getMonth(),day));
+        const status = monthAvailability[date];
+        const past = date < todayKey;
+        const available = status ? !!status.available : !past;
+        const disabled = past || !available;
+        const selected = start && start.value === date;
+        const title = status && status.reason ? status.reason : (available ? 'Available' : 'Unavailable');
+        html += '<button type="button" class="nesta-calendar-day'+(available?' is-available':' is-unavailable')+(selected?' is-selected':'')+'" data-calendar-date="'+date+'" title="'+title.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" '+(disabled?'disabled':'')+' aria-pressed="'+(selected?'true':'false')+'">'+day+'</button>';
+      }
+      calendarDays.innerHTML = html;
+      if (calendarPrev) calendarPrev.disabled = monthKey <= todayKey.slice(0,7);
+    };
+    if (calendarDays && calendarDays.dataset.bound !== '1') {
+      calendarDays.dataset.bound = '1';
+      calendarDays.addEventListener('click', event => {
+        const button = event.target.closest('[data-calendar-date]');
+        if (!button || button.disabled || !start) return;
+        start.value = button.dataset.calendarDate;
+        start.dispatchEvent(new Event('change',{bubbles:true}));
+        renderCalendar();
+      });
+    }
+    if (calendarPrev) calendarPrev.addEventListener('click', () => { visibleMonth = new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()-1,1); renderCalendar(); });
+    if (calendarNext) calendarNext.addEventListener('click', () => { visibleMonth = new Date(visibleMonth.getFullYear(),visibleMonth.getMonth()+1,1); renderCalendar(); });
+    renderCalendar();
+
     const clearCoupon = () => {
       discount = 0; appliedCoupon = '';
       if (couponMessage) { couponMessage.textContent = ''; couponMessage.className = 'nesta-coupon-message'; }
       calculate();
     };
 
-    if (plan) { const onPlanChange = () => { clearCoupon(); defaultEndDate(); calculate(); }; plan.addEventListener('change', onPlanChange); plan.addEventListener('input', onPlanChange); }
+    if (plan) { const onPlanChange = () => { clearCoupon(); defaultEndDate(); calculate(); renderCalendar(); }; plan.addEventListener('change', onPlanChange); plan.addEventListener('input', onPlanChange); }
     calculate();
     if (start) {
       const onStartDateChange = () => {
+        if (start.value) visibleMonth = new Date(start.value + 'T12:00:00');
+        visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
         clearCoupon();
         defaultEndDate();
         calculate();
         checkDateAvailability();
+        renderCalendar();
       };
       start.addEventListener('change', onStartDateChange);
       start.addEventListener('input', onStartDateChange);
@@ -171,7 +230,7 @@
       start.addEventListener('blur', onStartDateChange);
     }
     if (durationInput) {
-      const onDurationChange = () => { clearCoupon(); defaultEndDate(); calculate(); };
+      const onDurationChange = () => { clearCoupon(); defaultEndDate(); calculate(); renderCalendar(); };
       durationInput.addEventListener('input', onDurationChange);
       durationInput.addEventListener('change', onDurationChange);
     }
