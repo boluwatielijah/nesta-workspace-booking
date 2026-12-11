@@ -19,6 +19,17 @@
     const date = new Date(value + 'T12:00:00');
     return Number.isNaN(date.getTime()) ? '--' : date.toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' });
   };
+  const formatSummaryDate = value => {
+    if (!value) return '--';
+    const date = new Date(value + 'T12:00:00');
+    return Number.isNaN(date.getTime()) ? '--' : date.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'2-digit', year:'2-digit' });
+  };
+  const formatTime = value => {
+    if (!value) return '';
+    const parts = value.split(':').map(Number);
+    const date = new Date(); date.setHours(parts[0] || 0, parts[1] || 0, 0, 0);
+    return date.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit', hour12:true });
+  };
   const addMonths = (date, months) => {
     const d = new Date(date.getTime());
     const day = d.getDate();
@@ -107,8 +118,19 @@
       const subtotal = unitPrice * Math.max(0, units);
       discount = Math.min(discount, subtotal);
       summary('[data-summary-plan]', selected && selected.value ? selected.textContent.split('—')[0].trim() : 'Please select a plan');
-      summary('[data-summary-start]', formatDate(start && start.value));
-      summary('[data-summary-end]', formatDate(end && end.value));
+      const startDateLabel = formatSummaryDate(start && start.value);
+      const endDateLabel = formatSummaryDate(end && end.value);
+      const operatingHours = form.dataset.operatingHours || (businessOpen + ' – ' + businessClose);
+      if (period === 'hour') {
+        summary('[data-summary-start]', startDateLabel + (startTime && startTime.value ? ' - ' + formatTime(startTime.value) : ''));
+        summary('[data-summary-end]', endDateLabel + (endTime && endTime.value ? ' - ' + formatTime(endTime.value) : ''));
+      } else if (period === 'day') {
+        summary('[data-summary-start]', startDateLabel + (startDateLabel !== '--' ? ' · ' + operatingHours : ''));
+        summary('[data-summary-end]', endDateLabel + (endDateLabel !== '--' ? ' · ' + operatingHours : ''));
+      } else {
+        summary('[data-summary-start]', startDateLabel);
+        summary('[data-summary-end]', endDateLabel);
+      }
       summary('[data-summary-total]', '₦' + money(subtotal - discount));
       summary('[data-summary-discount]', '−₦' + money(discount));
       const discountRow = form.querySelector('.nesta-discount-row');
@@ -360,9 +382,8 @@
           ['Space', receipt.package],
           ['Plan', receipt.plan],
           ['Duration', receipt.duration_label || (receipt.duration + ' ' + (receipt.duration === 1 ? 'unit' : 'units'))],
-          ...(receipt.time ? [['Time', receipt.time]] : []),
-          ['Start date', formatDate(receipt.start_date)],
-          ['End date', formatDate(receipt.end_date)],
+          ['Start date', receipt.start_display || formatDate(receipt.start_date)],
+          ['End date', receipt.end_display || formatDate(receipt.end_date)],
           ['Payment method', receipt.gateway],
           ['Amount paid', '₦' + receipt.amount]
         ];
