@@ -212,7 +212,7 @@
         const disabled = past || !available;
         const selected = start && start.value === date;
         const title = status && status.reason ? status.reason : (available ? 'Available' : 'Unavailable');
-        html += '<button type="button" class="nesta-calendar-day'+(available?' is-available':' is-unavailable')+(selected?' is-selected':'')+'" data-calendar-date="'+date+'" title="'+title.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'" '+(disabled?'disabled':'')+' aria-pressed="'+(selected?'true':'false')+'">'+day+'</button>';
+        html += '<button type="button" class="nesta-calendar-day'+(available?' is-available':' is-unavailable')+(selected?' is-selected':'')+'" data-calendar-date="'+date+'" title="'+title.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')+'" '+(disabled?'disabled':'')+' aria-pressed="'+(selected?'true':'false')+'">'+day+'</button>';
       }
       calendarDays.innerHTML = html;
       if (calendarPrev) calendarPrev.disabled = monthKey <= todayKey.slice(0,7);
@@ -298,7 +298,7 @@
     if (openCheckout && checkoutModal) {
       openCheckout.addEventListener('click', () => {
         if (!plan || !plan.value) { if (message) message.textContent = 'Please select a plan.'; return; }
-        if (!start || !start.value) { if (message) message.textContent = 'Please select your booking date.'; if (start) start.focus(); return; }
+        if (!start || !start.value) { if (message) message.textContent = 'Please select your booking date.'; const firstAvailableDate = calendarDays && calendarDays.querySelector('[data-calendar-date]:not(:disabled)'); if (firstAvailableDate) firstAvailableDate.focus(); return; }
         // Always derive the end date immediately before opening checkout. Do not
         // depend on a browser-specific date-input event having fired first.
         defaultEndDate();
