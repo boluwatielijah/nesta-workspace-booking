@@ -546,7 +546,7 @@ final class Nesta_Workspace_Booking {
                       <?php endforeach; ?>
                     </select>
                   </div>
-                  <div class="nesta-field nesta-calendar-field"><label for="nesta_start_date">Choose your date</label><div class="nesta-calendar" data-calendar>
+                  <div class="nesta-field nesta-calendar-field"><label class="nesta-calendar-label" for="nesta_start_date"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>Choose your date</label><div class="nesta-calendar" data-calendar>
                     <div class="nesta-calendar-header"><button type="button" class="nesta-calendar-nav" data-calendar-prev aria-label="Previous month">‹</button><strong data-calendar-month>Loading calendar…</strong><button type="button" class="nesta-calendar-nav" data-calendar-next aria-label="Next month">›</button></div>
                     <div class="nesta-calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
                     <div class="nesta-calendar-days" data-calendar-days aria-live="polite"></div>
