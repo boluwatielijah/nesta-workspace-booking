@@ -873,3 +873,46 @@ body.nesta-receipt-open{overflow:hidden}
   .nesta-package-page-shell .nesta-processing-spinner,
   .nesta-package-page-shell .nesta-processing-progress span{animation:none}
 }
+
+
+/* 0.6.9 — custom responsive calendar and archive spacing */
+.nesta-visually-hidden-date{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.nesta-calendar{width:100%;padding:16px;border:1px solid #e5e8df;border-radius:14px;background:#fff;box-shadow:0 5px 18px rgba(28,34,18,.045)}
+.nesta-calendar-header{display:grid;grid-template-columns:38px 1fr 38px;align-items:center;gap:8px;margin-bottom:16px}
+.nesta-calendar-header strong{text-align:center;color:var(--nesta-primary);font-size:.98rem}
+.nesta-calendar-nav{display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #e5e8df;border-radius:9px;background:#fff;color:var(--nesta-primary);font-size:24px;line-height:1;cursor:pointer}
+.nesta-calendar-nav:disabled{opacity:.35;cursor:not-allowed}
+.nesta-calendar-weekdays,.nesta-calendar-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;text-align:center}
+.nesta-calendar-weekdays{margin-bottom:8px;color:#858a7d;font-size:.7rem;font-weight:800;text-transform:uppercase}
+.nesta-calendar-weekdays span{padding:5px 0}
+.nesta-calendar-day{display:grid;place-items:center;aspect-ratio:1;min-width:0;padding:0;border:1px solid transparent;border-radius:9px;background:#f0f3eb;color:#46513a;font:inherit;font-size:.86rem;font-weight:700;cursor:pointer}
+.nesta-calendar-day.is-unavailable{background:#f6f6f4;color:#b4b7ae;text-decoration:line-through;cursor:not-allowed}
+.nesta-calendar-day.is-selected{background:var(--nesta-primary);border-color:var(--nesta-primary);color:#fff;box-shadow:0 0 0 3px rgba(82,89,58,.13)}
+.nesta-calendar-day:focus-visible,.nesta-calendar-nav:focus-visible{outline:3px solid rgba(82,89,58,.25);outline-offset:2px}
+.nesta-calendar-empty{aspect-ratio:1}
+.nesta-calendar-loading{grid-column:1/-1;padding:24px 4px;color:#7b8173;font-size:.82rem}
+.nesta-calendar-legend{display:flex;flex-wrap:wrap;gap:10px 14px;margin-top:15px;padding-top:13px;border-top:1px solid #edf0e9}
+.nesta-calendar-legend span{display:inline-flex;align-items:center;gap:6px;color:#73796b;font-size:.7rem;font-weight:650}
+.nesta-calendar-legend i{display:inline-block;width:9px;height:9px;border-radius:3px;background:#dce8d3}
+.nesta-calendar-legend i.is-unavailable{background:#ececea;border:1px solid #d9dbd5}
+.nesta-calendar-legend i.is-selected{background:var(--nesta-primary)}
+.nesta-duration-field input{min-height:48px;border:1px solid #dfe3d8;border-radius:10px;background:#fff;padding:10px 13px;font:inherit;color:var(--nesta-text)}
+.nesta-hour-time-field input{min-height:48px;border:1px solid #dfe3d8;border-radius:10px;background:#fff;padding:10px 13px;font:inherit;color:var(--nesta-text)}
+.nesta-calendar-field .nesta-availability-message{display:block;margin-top:8px}
+.nesta-spaces-archive .nesta-space-category-content{padding-bottom:42px}
+.nesta-spaces-archive .nesta-space-category-panel{padding-bottom:22px}
+.nesta-spaces-archive .nesta-packages{margin-bottom:24px}
+@media(max-width:767px){
+ .nesta-spaces-archive{padding-bottom:88px}
+ .nesta-spaces-layout{padding-bottom:28px}
+ .nesta-space-sidebar{display:contents}
+ .nesta-space-category-nav{order:0;margin-bottom:22px}
+ .nesta-space-category-content{order:1;padding-bottom:28px}
+ .nesta-sidebar-help{order:2;margin:6px 0 26px}
+ .nesta-spaces-layout{display:flex;flex-direction:column;align-items:stretch;gap:0}
+ .nesta-space-category-content,.nesta-space-sidebar,.nesta-space-category-nav,.nesta-sidebar-help{width:100%}
+ .nesta-calendar{padding:12px}
+ .nesta-calendar-weekdays,.nesta-calendar-days{gap:4px}
+ .nesta-calendar-day{border-radius:7px;font-size:.8rem}
+ .nesta-calendar-legend{gap:8px 12px}
+}
