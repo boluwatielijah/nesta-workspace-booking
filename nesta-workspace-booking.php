@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.6.8
+ * Version: 0.6.9
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.6.8';
+    const VERSION = '0.6.9';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -521,7 +521,7 @@ final class Nesta_Workspace_Booking {
               <section class="nesta-detail-section nesta-inline-booking-section" id="nesta-booking">
                 <div class="nesta-booking-sidebar-head"><h2>Select Date</h2>
                 <p>Pick your moment. Choose the date that fits your rhythm.</p></div>
-                <form class="nesta-booking-form nesta-detail-booking-form" data-package="<?php echo esc_attr($package_id); ?>" data-business-open="<?php echo esc_attr($settings['business_open'] ?: '08:00'); ?>" data-business-close="<?php echo esc_attr($settings['business_close'] ?: '18:00'); ?>">
+                <form class="nesta-booking-form nesta-detail-booking-form" data-package="<?php echo esc_attr($package_id); ?>" data-business-open="<?php echo esc_attr($settings['business_open'] ?: '08:00'); ?>" data-business-close="<?php echo esc_attr($settings['business_close'] ?: '18:00'); ?>" data-operating-hours="<?php echo esc_attr($hours); ?>">
                   <div class="nesta-field nesta-plan-select-field">
                     <label for="nesta_plan">Plan</label>
                     <select id="nesta_plan" name="period" required>
@@ -531,7 +531,14 @@ final class Nesta_Workspace_Booking {
                       <?php endforeach; ?>
                     </select>
                   </div>
-                  <div class="nesta-field"><label for="nesta_start_date">Date</label><input id="nesta_start_date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required><small class="nesta-availability-message" aria-live="polite">Choose a date to check availability.</small></div>
+                  <div class="nesta-field nesta-calendar-field"><label for="nesta_start_date">Choose your date</label><div class="nesta-calendar" data-calendar>
+                    <div class="nesta-calendar-header"><button type="button" class="nesta-calendar-nav" data-calendar-prev aria-label="Previous month">‹</button><strong data-calendar-month>Loading calendar…</strong><button type="button" class="nesta-calendar-nav" data-calendar-next aria-label="Next month">›</button></div>
+                    <div class="nesta-calendar-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+                    <div class="nesta-calendar-days" data-calendar-days aria-live="polite"></div>
+                    <div class="nesta-calendar-legend"><span><i class="is-available"></i> Available</span><span><i class="is-unavailable"></i> Fully booked / Closed</span><span><i class="is-selected"></i> Selected</span></div>
+                  </div>
+                  <input id="nesta_start_date" class="nesta-visually-hidden-date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" required tabindex="-1" aria-hidden="true">
+                  <small class="nesta-availability-message" aria-live="polite">Choose an available date.</small></div>
                   <div class="nesta-field nesta-duration-field"><label for="nesta_duration">Duration</label><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" required><small class="nesta-duration-label">1 day</small></div>
                   <div class="nesta-field nesta-hour-fields" hidden><div class="nesta-hour-time-field"><label for="nesta_start_time">Start time</label><input id="nesta_start_time" type="time" name="start_time"></div><div class="nesta-hour-time-field"><label for="nesta_end_time">End time</label><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true"></div><small class="nesta-hour-help">End time is calculated automatically from your start time and duration.</small></div>
                   <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
@@ -591,6 +598,7 @@ final class Nesta_Workspace_Booking {
 
     public function register_rest_routes() {
         register_rest_route('nesta-wsb/v1','/availability',['methods'=>'GET','callback'=>[$this,'rest_availability'],'permission_callback'=>'__return_true']);
+        register_rest_route('nesta-wsb/v1','/availability/month',['methods'=>'GET','callback'=>[$this,'rest_month_availability'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/bookings',['methods'=>'POST','callback'=>[$this,'rest_create_booking'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/coupons/validate',['methods'=>'POST','callback'=>[$this,'rest_validate_coupon'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/payments/verify',['methods'=>'POST','callback'=>[$this,'rest_verify_payment'],'permission_callback'=>'__return_true']);
@@ -608,6 +616,61 @@ final class Nesta_Workspace_Booking {
         $weekday = (int)wp_date('w', strtotime($date));
         $closed_weekday = in_array($weekday, array_map('intval',$closed_days), true);
         return rest_ensure_response(['available'=>!$holiday && !$closed_weekday,'holiday'=>$holiday ? $holiday->title : null,'reason'=>$holiday ? 'Public holiday' : ($closed_weekday ? 'This workspace is not open on this weekday.' : '')]);
+    }
+
+    /** Return availability for an entire visible calendar month in one request. */
+    public function rest_month_availability($request) {
+        global $wpdb;
+        $package = absint($request['package_id']);
+        $month = sanitize_text_field($request['month']);
+        $period = sanitize_key($request['period'] ?: 'day');
+        $duration = max(1, min(12, absint($request['duration'] ?: 1)));
+        if (!$package || get_post_type($package) !== 'nesta_package' || !preg_match('/^\\d{4}-\\d{2}$/', $month) || !in_array($period, ['hour','day','week','month'], true)) {
+            return new WP_Error('invalid_request', 'Invalid package or calendar month.', ['status'=>400]);
+        }
+        $first = DateTimeImmutable::createFromFormat('!Y-m-d', $month . '-01');
+        if (!$first || $first->format('Y-m') !== $month) return new WP_Error('invalid_month', 'Invalid calendar month.', ['status'=>400]);
+        $last = $first->modify('last day of this month');
+        $today = current_time('Y-m-d');
+        $capacity = (int)get_post_meta($package, '_nesta_capacity', true);
+        $closed_days = array_map('intval', (array)get_post_meta($package, '_nesta_closed_days', true));
+        $maxEnd = $last->modify('+12 months')->format('Y-m-d');
+        $holidayRows = $wpdb->get_results($wpdb->prepare(
+            "SELECT title,start_date,end_date FROM {$wpdb->prefix}nesta_holidays WHERE is_closed=1 AND start_date<=%s AND end_date>=%s AND (scope='all' OR (scope='package' AND package_id=%d))",
+            $maxEnd, $first->format('Y-m-d'), $package
+        ));
+        $bookings = $wpdb->get_results($wpdb->prepare(
+            "SELECT start_date,end_date,quantity,status,expires_at FROM {$wpdb->prefix}nesta_bookings WHERE start_date<=%s AND end_date>=%s AND (status='confirmed' OR (status='pending_payment' AND expires_at>%s))",
+            $maxEnd, $first->format('Y-m-d'), current_time('mysql')
+        ));
+        $days = [];
+        for ($cursor = $first; $cursor <= $last; $cursor = $cursor->modify('+1 day')) {
+            $date = $cursor->format('Y-m-d');
+            $endDate = $this->booking_end_date($date, $period, $duration);
+            if (!$endDate) $endDate = $date;
+            $reason = '';
+            if ($date < $today) $reason = 'Past date';
+            $rangeStart = $period === 'week' || $period === 'month' ? $date : $date;
+            $rangeEnd = $period === 'week' || $period === 'month' ? $date : $endDate;
+            if (!$reason) {
+                for ($check = new DateTimeImmutable($rangeStart); $check <= new DateTimeImmutable($rangeEnd); $check = $check->modify('+1 day')) {
+                    $checkDate = $check->format('Y-m-d');
+                    if (in_array((int)$check->format('w'), $closed_days, true)) { $reason = 'This workspace is closed on one or more selected dates.'; break; }
+                    foreach ($holidayRows as $holiday) {
+                        if ($holiday->start_date <= $checkDate && $holiday->end_date >= $checkDate) { $reason = $holiday->title ?: 'Public holiday'; break 2; }
+                    }
+                }
+            }
+            if (!$reason && $capacity > 0) {
+                $occupied = 0;
+                foreach ($bookings as $booking) {
+                    if ($booking->start_date <= $endDate && $booking->end_date >= $date) $occupied += (int)$booking->quantity;
+                }
+                if ($occupied >= $capacity) $reason = 'Fully booked';
+            }
+            $days[] = ['date'=>$date, 'available'=>$reason === '', 'reason'=>$reason];
+        }
+        return rest_ensure_response(['month'=>$month, 'days'=>$days]);
     }
 
     public function rest_validate_coupon($request) {
