@@ -75,6 +75,7 @@ class Nesta_Elementor_Packages_Widget extends \Elementor\Widget_Base {
         $mobile = absint($s['columns_mobile'] ?? 1) ?: 1;
         $layout = in_array(($s['layout'] ?? 'grid'), ['grid','horizontal'], true) ? $s['layout'] : 'grid';
         $ids = sanitize_text_field($s['package_ids'] ?? '');
+        wp_enqueue_style('nesta-wsb');
         echo do_shortcode('[nesta_packages columns="'.esc_attr($desktop).'" columns_tablet="'.esc_attr($tablet).'" columns_mobile="'.esc_attr($mobile).'" layout="'.esc_attr($layout).'" ids="'.esc_attr($ids).'"]');
     }
 }
