@@ -150,7 +150,7 @@ final class Nesta_Workspace_Booking {
         'flutterwave_enabled' => 0, 'flutterwave_test' => 1, 'flutterwave_public' => '', 'flutterwave_secret' => '',
         'remita_enabled' => 0, 'remita_test' => 1, 'remita_merchant_id' => '', 'remita_service_type_id' => '', 'remita_api_key' => '',
         'opay_enabled' => 0, 'opay_test' => 1, 'opay_merchant_id' => '', 'opay_public_key' => '', 'opay_private_key' => '',
-        'notification_emails' => [], 'notify_new_booking' => 1, 'notify_payment_confirmed' => 1
+        'notification_emails' => [], 'notify_new_booking' => 1, 'notify_payment_confirmed' => 1, 'notify_payment_failed' => 1, 'notify_booking_expired' => 1
     ]; }
 
     public function register_content_types() {
@@ -364,14 +364,15 @@ final class Nesta_Workspace_Booking {
         $recipients = [];
         foreach ($raw_recipients as $address) { $address = sanitize_email(trim((string)$address)); if ($address && is_email($address)) $recipients[] = strtolower($address); }
         $out['notification_emails'] = array_values(array_unique($recipients));
-        foreach (['notify_new_booking','notify_payment_confirmed'] as $key) $out[$key] = empty($input[$key]) ? 0 : 1;
+        foreach (['notify_new_booking','notify_payment_confirmed','notify_payment_failed','notify_booking_expired'] as $key) $out[$key] = empty($input[$key]) ? 0 : 1;
         return $out;
     }
     private function settings() { return wp_parse_args(get_option(self::OPTION, []), $this->defaults()); }
 
     private function email_team_booking_notification($booking_id, $event = 'new_booking') {
         $settings = $this->settings();
-        $event_key = $event === 'payment_confirmed' ? 'notify_payment_confirmed' : 'notify_new_booking';
+        $event_keys = ['payment_confirmed'=>'notify_payment_confirmed','payment_failed'=>'notify_payment_failed','booking_expired'=>'notify_booking_expired'];
+        $event_key = $event_keys[$event] ?? 'notify_new_booking';
         if (empty($settings[$event_key])) return;
         $recipients = isset($settings['notification_emails']) && is_array($settings['notification_emails']) ? $settings['notification_emails'] : [];
         $recipients = array_values(array_unique(array_filter(array_map('sanitize_email', $recipients), 'is_email')));
@@ -380,13 +381,15 @@ final class Nesta_Workspace_Booking {
         $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}nesta_bookings WHERE id=%d LIMIT 1", absint($booking_id)));
         if (!$booking) return;
         $space = get_the_title((int)$booking->package_id);
-        $event_title = $event === 'payment_confirmed' ? 'Payment confirmed — booking secured' : 'New workspace booking received';
+        $event_titles = ['payment_confirmed'=>'Payment confirmed — booking secured','payment_failed'=>'Payment failed — action may be required','booking_expired'=>'Unpaid booking expired'];
+        $event_title = $event_titles[$event] ?? 'New workspace booking received';
         $subject = '[Nesta Workspace] '.$event_title.' — '.$booking->booking_ref;
         $amount = '₦'.number_format(((int)$booking->amount)/100, 2);
         $date = esc_html($booking->start_date === $booking->end_date ? $booking->start_date : $booking->start_date.' to '.$booking->end_date);
         $time = ($booking->start_time && $booking->end_time) ? '<tr><td style="padding:9px;border-bottom:1px solid #eee">Time</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($booking->start_time.' – '.$booking->end_time).'</td></tr>' : '';
         $status = esc_html(ucwords(str_replace('_',' ',$booking->status)).' / '.ucwords($booking->payment_status));
-        $intro = $event === 'payment_confirmed' ? 'Payment has been verified and this booking is confirmed.' : 'A customer has submitted a workspace booking and a payment session has been created.';
+        $event_intros = ['payment_confirmed'=>'Payment has been verified and this booking is confirmed.','payment_failed'=>'The payment provider reported that this booking payment was not completed.','booking_expired'=>'The payment window elapsed before payment was confirmed. The booking has been marked as expired.'];
+        $intro = $event_intros[$event] ?? 'A customer has submitted a workspace booking and a payment session has been created.';
         $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:24px 28px;background:#52593a;color:#fff"><strong style="font-size:24px;color:#fff">nesta</strong><p style="margin:10px 0 0;color:#fff">'.esc_html($event_title).'</p></div><div style="padding:26px 28px;border:1px solid #e5e7df"><p>'.esc_html($intro).'</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($booking->booking_ref).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Customer</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($booking->customer_name).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Email</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($booking->customer_email).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Phone</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($booking->customer_phone).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Workspace</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($space ?: 'Workspace').'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html(ucfirst($booking->period)).' · '.esc_html($this->booking_duration_label($booking->period,$booking->duration)).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Booking date</td><td style="padding:9px;border-bottom:1px solid #eee">'.$date.'</td></tr>'.$time.'<tr><td style="padding:9px;border-bottom:1px solid #eee">Amount</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($amount).'</strong></td></tr><tr><td style="padding:9px">Status</td><td style="padding:9px">'.$status.'</td></tr></table><p style="margin-top:24px">Sign in to the WordPress dashboard and open Nesta Bookings → Bookings to manage this reservation.</p><p>Nesta Workspace Booking System</p></div></div>';
         $headers = ['Content-Type: text/html; charset=UTF-8'];
         foreach ($recipients as $recipient) wp_mail($recipient, $subject, $html, $headers);
@@ -412,7 +415,7 @@ final class Nesta_Workspace_Booking {
         if (isset($_GET['nesta_test_sent'])) echo '<div class="notice notice-info is-dismissible"><p>Test email accepted by WordPress for '.absint($_GET['nesta_test_sent']).' recipient(s). Check their inboxes and spam folders.</p></div>';
         echo '<form method="post" action="options.php">'; settings_fields('nesta_wsb_group');
         echo '<div class="nesta-admin-panel"><h2>Email recipients</h2><p>Add one email address per line. Every active address will receive the selected booking notifications.</p><table class="form-table"><tr><th><label for="nesta-notification-emails">Recipient email addresses</label></th><td><textarea id="nesta-notification-emails" class="large-text" rows="6" name="'.self::OPTION.'[notification_emails]" placeholder="operations@nestaworkspace.com&#10;accounts@nestaworkspace.com">'.esc_textarea($emails).'</textarea><p class="description">You can add multiple recipients. Invalid addresses are ignored when settings are saved.</p></td></tr></table></div>';
-        echo '<div class="nesta-admin-panel"><h2>Notification events</h2><table class="form-table"><tr><th>New booking submitted</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_new_booking]" value="1" '.checked(!empty($s['notify_new_booking']),true,false).'> Email the team when a booking and payment session are successfully created.</label></td></tr><tr><th>Payment confirmed</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_payment_confirmed]" value="1" '.checked(!empty($s['notify_payment_confirmed']),true,false).'> Email the team after the payment gateway verifies payment.</label></td></tr></table></div>';
+        echo '<div class="nesta-admin-panel"><h2>Notification events</h2><table class="form-table"><tr><th>New booking submitted</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_new_booking]" value="1" '.checked(!empty($s['notify_new_booking']),true,false).'> Email the team when a booking and payment session are successfully created.</label></td></tr><tr><th>Payment confirmed</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_payment_confirmed]" value="1" '.checked(!empty($s['notify_payment_confirmed']),true,false).'> Email the team after the payment gateway verifies payment.</label></td></tr><tr><th>Payment failed</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_payment_failed]" value="1" '.checked(!empty($s['notify_payment_failed']),true,false).'> Notify the team when OPay reports a failed or closed payment.</label></td></tr><tr><th>Booking expired</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_booking_expired]" value="1" '.checked(!empty($s['notify_booking_expired']),true,false).'> Notify the team when an unpaid booking expires.</label></td></tr></table></div>';
         submit_button('Save notification settings'); echo '</form>';
         echo '<div class="nesta-admin-panel"><h2>Test email delivery</h2><p>Send a test message to all the email addresses listed above. WordPress must have working email delivery configured.</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">'; wp_nonce_field('nesta_wsb_test_notification'); echo '<input type="hidden" name="action" value="nesta_wsb_test_notification"><button class="button button-secondary" type="submit" '.(empty($s['notification_emails'])?'disabled':'').'>Send test email</button></form></div></div>';
     }
@@ -1076,7 +1079,11 @@ final class Nesta_Workspace_Booking {
         }
         if (($transaction['reference'] ?? '') !== $reference) return new WP_Error('verification_failed','OPay returned a different payment reference.',['status'=>409]);
         $status = strtoupper((string)($transaction['status'] ?? ''));
-        if ($status === 'FAIL' || $status === 'CLOSE') return new WP_Error('payment_failed','OPay reports that this payment was not completed. You can return to checkout and try again.',['status'=>409]);
+        if ($status === 'FAIL' || $status === 'CLOSE') {
+            $failed = $wpdb->update($booking_table,['status'=>'payment_failed','updated_at'=>current_time('mysql')],['id'=>(int)$row->booking_id,'status'=>'pending_payment']);
+            if ($failed === 1) $this->email_team_booking_notification((int)$row->booking_id, 'payment_failed');
+            return new WP_Error('payment_failed','OPay reports that this payment was not completed. You can return to checkout and try again.',['status'=>409]);
+        }
         if ($status !== 'SUCCESS') return new WP_Error('payment_pending','OPay has not confirmed this payment yet.',['status'=>409]);
         $paid_amount = (int)($transaction['amount']['total'] ?? 0);
         $currency = strtoupper((string)($transaction['amount']['currency'] ?? ''));
@@ -1551,7 +1558,11 @@ final class Nesta_Workspace_Booking {
 
     public function scheduled_holiday_sync() {
         global $wpdb;
-        $wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}nesta_bookings SET status='expired', updated_at=%s WHERE status='pending_payment' AND expires_at IS NOT NULL AND expires_at<=%s", current_time('mysql'), current_time('mysql')));
+        $expired_ids = $wpdb->get_col($wpdb->prepare("SELECT id FROM {$wpdb->prefix}nesta_bookings WHERE status='pending_payment' AND expires_at IS NOT NULL AND expires_at<=%s", current_time('mysql')));
+        foreach ($expired_ids as $expired_id) {
+            $changed = $wpdb->update($wpdb->prefix.'nesta_bookings',['status'=>'expired','updated_at'=>current_time('mysql')],['id'=>(int)$expired_id,'status'=>'pending_payment']);
+            if ($changed === 1) $this->email_team_booking_notification((int)$expired_id, 'booking_expired');
+        }
         $s=$this->settings(); if (empty($s['holiday_auto_generate'])) return;
         $year=(int)current_time('Y'); $this->generate_recurring_holidays($year); $this->generate_recurring_holidays($year+1);
     }
