@@ -64,3 +64,35 @@
   .nesta-bookings-admin .tablenav-pages{justify-content:center;gap:5px}
   .nesta-bookings-admin .page-numbers{min-width:36px;height:38px}
 }
+
+
+/* 0.7.0 — polished Workspace Packages administration */
+body.post-type-nesta_package #wpbody-content,body.post-type-nesta_package #wpbody-content .wrap{max-width:1500px}
+body.post-type-nesta_package #wpbody-content .wrap>h1{font-size:28px;font-weight:750;letter-spacing:-.4px;color:#25271f;margin:24px 0 18px}
+body.post-type-nesta_package .page-title-action{display:inline-flex;align-items:center;min-height:36px;padding:0 15px;border:1px solid #52593a;border-radius:7px;background:#52593a;color:#fff;font-weight:650;line-height:34px}
+body.post-type-nesta_package .page-title-action:hover{background:#41472d;border-color:#41472d;color:#fff}
+body.post-type-nesta_package .wp-list-table{border:1px solid #e2e6dc;border-radius:10px;overflow:hidden;box-shadow:0 4px 18px rgba(30,38,20,.04)}
+body.post-type-nesta_package .wp-list-table thead th,body.post-type-nesta_package .wp-list-table tfoot th{background:#f7f8f4;color:#525a48;font-weight:700}
+body.post-type-nesta_package .wp-list-table td{padding-top:13px;padding-bottom:13px;vertical-align:middle}
+body.post-type-nesta_package .wp-list-table .row-title{font-weight:700;color:#3f4932}
+body.post-type-nesta_package #poststuff{padding-top:16px}
+body.post-type-nesta_package #post-body-content #titlediv #title{min-height:52px;padding:10px 14px;border:1px solid #dfe4d8;border-radius:9px;font-size:23px;font-weight:650;box-shadow:none}
+body.post-type-nesta_package #post-body-content #titlediv #title:focus{border-color:#52593a;box-shadow:0 0 0 2px rgba(82,89,58,.12)}
+body.post-type-nesta_package #postdivrich,body.post-type-nesta_package #postexcerpt,body.post-type-nesta_package #postimagediv,body.post-type-nesta_package #nesta_package_booking_details,body.post-type-nesta_package #nesta_package_typediv{border:1px solid #e1e5dc;border-radius:10px;overflow:hidden;box-shadow:0 3px 14px rgba(25,30,15,.035)}
+body.post-type-nesta_package .postbox-header{background:#f8f9f6;border-bottom:1px solid #e8ebe4}
+body.post-type-nesta_package .postbox-header h2{font-size:14px;font-weight:750;color:#343b2d;padding:13px 15px}
+body.post-type-nesta_package .nesta-package-editor-intro{display:flex;gap:14px;align-items:flex-start;margin:8px 0 20px;padding:18px 20px;border:1px solid #e1e7d9;border-radius:10px;background:#f7f9f4;color:#394331}
+body.post-type-nesta_package .nesta-package-editor-intro>.dashicons{width:30px;height:30px;font-size:26px;color:#52593a}
+body.post-type-nesta_package .nesta-package-editor-intro strong{display:block;font-size:15px;margin:0 0 4px}
+body.post-type-nesta_package .nesta-package-editor-intro p{margin:0;color:#68705f;line-height:1.65}
+body.post-type-nesta_package .nesta-package-editor-section{margin:0 0 10px;padding:16px 18px 12px;border:1px solid #e6e9e1;border-radius:10px;background:#fff}
+body.post-type-nesta_package .nesta-package-editor-section h3{display:flex;align-items:center;gap:8px;margin:0 0 5px;font-size:15px;color:#3c4632}
+body.post-type-nesta_package .nesta-package-editor-section h3 .dashicons{color:#52593a}
+body.post-type-nesta_package .nesta-package-meta-table{margin-top:10px;border-collapse:separate;border-spacing:0}
+body.post-type-nesta_package .nesta-package-meta-table th{width:210px;padding:14px 12px 14px 0;color:#454d3c;font-weight:650}
+body.post-type-nesta_package .nesta-package-meta-table td{padding:10px 0}
+body.post-type-nesta_package .nesta-package-meta-table input:not([type=checkbox]),body.post-type-nesta_package .nesta-package-meta-table textarea{max-width:100%;border:1px solid #dce1d6;border-radius:7px;box-shadow:none;padding:8px 10px}
+body.post-type-nesta_package .nesta-package-meta-table input:focus,body.post-type-nesta_package .nesta-package-meta-table textarea:focus{border-color:#52593a;box-shadow:0 0 0 2px rgba(82,89,58,.1)}
+body.post-type-nesta_package #submitdiv .button-primary{background:#52593a;border-color:#52593a;text-shadow:none;box-shadow:none}
+body.post-type-nesta_package #submitdiv .button-primary:hover{background:#41472d;border-color:#41472d}
+@media(max-width:782px){body.post-type-nesta_package .nesta-package-meta-table th{width:auto;padding-bottom:4px}body.post-type-nesta_package .nesta-package-meta-table td{padding-top:4px}body.post-type-nesta_package .nesta-package-editor-intro{padding:14px}body.post-type-nesta_package .nesta-package-editor-section{padding:12px}}
