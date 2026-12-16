@@ -55,7 +55,7 @@
     const endTime = form.querySelector('[name="end_time"]');
     const durationInput = form.querySelector('[name="duration"]');
     const durationField = form.querySelector('.nesta-duration-field');
-    const durationLabel = form.querySelector('.nesta-duration-label');
+    const durationLabel = form.querySelector('.nesta-duration-unit');
     const hourFields = form.querySelector('.nesta-hour-fields');
     const couponInput = form.querySelector('[name="coupon_code"]');
     const couponButton = form.querySelector('.nesta-coupon-apply');
@@ -101,10 +101,10 @@
       if (durationField) durationField.hidden = false;
       if (startTime) { startTime.required = isHour; startTime.min = businessOpen; startTime.max = businessClose; }
       if (endTime) { endTime.required = isHour; endTime.readOnly = isHour; endTime.min = businessOpen; endTime.max = businessClose; }
-      if (durationInput) { durationInput.required = true; durationInput.min = '1'; durationInput.max = '12'; durationInput.step = '1'; }
+      if (durationInput) { durationInput.required = !!period; durationInput.disabled = !period; durationInput.min = '1'; durationInput.max = '12'; durationInput.step = '1'; durationInput.placeholder = period ? '1' : 'Select a plan first'; }
       const selectedDuration = bookingUnits(period, durationInput ? durationInput.value : 1);
       const durationUnit = isHour ? 'hour' : (period === 'week' ? 'week' : (period === 'month' ? 'month' : 'day'));
-      if (durationLabel) durationLabel.textContent = selectedDuration + ' ' + durationUnit + (selectedDuration === 1 ? '' : 's');
+      if (durationLabel) durationLabel.textContent = period ? (durationUnit + (selectedDuration === 1 ? '' : 's')) : 'Select a plan';
       summary('[data-summary-duration]', selectedDuration + ' ' + durationUnit + (selectedDuration === 1 ? '' : 's'));
       if (isHour && startTime && endTime && startTime.value) {
         const [hours, minutes] = startTime.value.split(':').map(Number);
@@ -177,6 +177,17 @@
     const calendarDays = calendar && calendar.querySelector('[data-calendar-days]');
     const calendarPrev = calendar && calendar.querySelector('[data-calendar-prev]');
     const calendarNext = calendar && calendar.querySelector('[data-calendar-next]');
+    const calendarToggle = form.querySelector('[data-calendar-toggle]');
+    if (calendar && calendarToggle) {
+      calendar.hidden = true;
+      calendarToggle.setAttribute('aria-expanded','false');
+      calendarToggle.addEventListener('click', () => {
+        const opening = calendar.hidden;
+        calendar.hidden = !opening;
+        calendarToggle.setAttribute('aria-expanded', opening ? 'true' : 'false');
+        if (opening) { renderCalendar(); const selectedDay = calendarDays && calendarDays.querySelector('.is-selected'); if (selectedDay) selectedDay.focus(); }
+      });
+    }
     let visibleMonth = start && start.value ? new Date(start.value + 'T12:00:00') : (start && start.min ? new Date(start.min + 'T12:00:00') : new Date());
     visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
     let monthAvailability = {};
@@ -224,6 +235,8 @@
         const button = event.target.closest('[data-calendar-date]');
         if (!button || button.disabled || !start) return;
         start.value = button.dataset.calendarDate;
+        if (calendar) calendar.hidden = true;
+        if (calendarToggle) calendarToggle.setAttribute('aria-expanded','false');
         start.dispatchEvent(new Event('change',{bubbles:true}));
       });
     }
