@@ -926,3 +926,18 @@ body.nesta-receipt-open{overflow:hidden}
 .nesta-calendar-label svg{width:17px;height:17px;fill:none;stroke:var(--nesta-primary);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* Keep the stylesheet in the syntax-check run following the PHP receipt fix. */
+
+
+/* 0.7.0 — compact date picker and clearer duration control */
+.nesta-calendar[hidden]{display:none!important}
+.nesta-calendar-toggle{display:flex!important;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:50px;padding:11px 14px;border:1px solid #d9dccf;border-radius:10px;background:#fff;color:var(--nesta-text);font:inherit;text-align:left;cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease}
+.nesta-calendar-toggle:hover,.nesta-calendar-toggle:focus-visible{border-color:var(--nesta-primary);box-shadow:0 0 0 3px rgba(82,89,58,.1);outline:0}
+.nesta-calendar-toggle-label{display:inline-flex;align-items:center;gap:9px;font-weight:600}
+.nesta-calendar-toggle-label svg{width:18px;height:18px;fill:none;stroke:var(--nesta-primary);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nesta-calendar-toggle .nesta-calendar-toggle-chevron{color:#7b8173;font-size:18px;transition:transform .18s ease}
+.nesta-calendar-toggle[aria-expanded=true] .nesta-calendar-toggle-chevron{transform:rotate(180deg)}
+.nesta-duration-field .nesta-icon-input{position:relative}
+.nesta-duration-field .nesta-icon-input input{padding-right:82px!important}
+.nesta-duration-unit{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:#73796b;font-size:13px;font-weight:650;pointer-events:none;white-space:nowrap}
+.nesta-duration-field input:disabled{background:#f6f7f3;color:#8a8f83;cursor:not-allowed}
+@media(max-width:767px){.nesta-calendar-toggle{min-height:48px}}
