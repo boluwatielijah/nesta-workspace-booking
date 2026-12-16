@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.6.9
+ * Version: 0.7.0
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.6.9';
+    const VERSION = '0.7.0';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -184,7 +184,7 @@ final class Nesta_Workspace_Booking {
         $available = get_post_meta($post->ID, '_nesta_available_spaces', true);
         $hours = get_post_meta($post->ID, '_nesta_operating_hours', true) ?: '8:00 AM – 6:00 PM';
         $closed_days = (array) get_post_meta($post->ID, '_nesta_closed_days', true);
-        echo '<p class="description">Add a short summary in the Excerpt field, full space details in the main editor, and prices below. These details appear on the dedicated package page.</p><table class="form-table">';
+        echo '<div class="nesta-package-editor-intro"><span class="dashicons dashicons-building"></span><div><strong>Build your workspace package</strong><p>Start with the package name and featured photo. Add a short customer-facing summary in Excerpt, describe the space in the main editor, then complete the booking and pricing details below. Only published packages appear on the Spaces page.</p></div></div><div class="nesta-package-editor-section"><h3><span class="dashicons dashicons-money-alt"></span> Pricing, capacity & availability</h3><p class="description">Enter the plans customers can book. Leave a price blank if that plan is not available for this package.</p><table class="form-table nesta-package-meta-table">';
         foreach (['hour'=>'Hourly price (₦)','day'=>'Daily price (₦)','week'=>'Weekly price (₦)','month'=>'Monthly price (₦)'] as $key=>$label) {
             echo '<tr><th><label for="nesta_price_'.esc_attr($key).'">'.esc_html($label).'</label></th><td><input type="number" min="0" step="0.01" class="regular-text" id="nesta_price_'.esc_attr($key).'" name="nesta_prices['.esc_attr($key).']" value="'.esc_attr($prices[$key] ?? '').'"></td></tr>';
         }
@@ -203,7 +203,7 @@ final class Nesta_Workspace_Booking {
         foreach ($gallery as $image_id) echo wp_get_attachment_image(absint($image_id),'thumbnail',false,['style'=>'width:76px;height:76px;object-fit:cover;border-radius:6px']);
         echo '</div><p class="description">Select up to three images for the dedicated space page. The featured image is shown first.</p></td></tr>';
         echo '<script>(function($){$(function(){var frame;$("#nesta-gallery-select").on("click",function(e){e.preventDefault();if(frame){frame.open();return;}frame=wp.media({title:"Select space gallery images",button:{text:"Use selected images"},multiple:true,library:{type:"image"}});frame.on("select",function(){var selection=frame.state().get("selection");var ids=[];var preview=$("#nesta-gallery-preview").empty();selection.each(function(item){if(ids.length>=3)return;var image=item.toJSON();ids.push(image.id);var src=image.sizes&&image.sizes.thumbnail?image.sizes.thumbnail.url:image.url;$("<img>").attr("src",src).css({width:"76px",height:"76px",objectFit:"cover",borderRadius:"6px"}).appendTo(preview);});$("#nesta_gallery_ids").val(ids.slice(0,3).join(","));});frame.open();});$("#nesta-gallery-clear").on("click",function(e){e.preventDefault();$("#nesta_gallery_ids").val("");$("#nesta-gallery-preview").empty();});});})(jQuery);</script>';
-        echo '<tr><th>Featured package</th><td><label><input type="checkbox" name="nesta_featured" value="1" '.checked($featured, '1', false).'> Highlight this package as a popular choice</label></td></tr></table>';
+        echo '<tr><th>Featured package</th><td><label><input type="checkbox" name="nesta_featured" value="1" '.checked($featured, '1', false).'> Highlight this package as a popular choice</label></td></tr></table></div>';
     }
 
     public function render_coupon_meta_box($post) {
@@ -359,7 +359,10 @@ final class Nesta_Workspace_Booking {
     private function settings() { return wp_parse_args(get_option(self::OPTION, []), $this->defaults()); }
 
     public function admin_assets($hook) {
-        if (strpos((string)$hook, 'nesta') === false && strpos((string)$hook, 'nesta_package') === false && strpos((string)$hook, 'nesta_coupon') === false) return;
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        $is_package_screen = $screen && in_array($screen->post_type, ['nesta_package','nesta_coupon'], true);
+        $is_booking_screen = strpos((string)$hook, 'nesta') !== false;
+        if (!$is_package_screen && !$is_booking_screen) return;
         wp_enqueue_style('nesta-wsb-admin', plugins_url('assets/nesta-wsb-admin.css', __FILE__), [], self::VERSION);
     }
 
