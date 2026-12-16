@@ -178,6 +178,9 @@
     const calendarPrev = calendar && calendar.querySelector('[data-calendar-prev]');
     const calendarNext = calendar && calendar.querySelector('[data-calendar-next]');
     const calendarToggle = form.querySelector('[data-calendar-toggle]');
+    const calendarSelectedLabel = form.querySelector('[data-calendar-selected-label]');
+    const updateCalendarSelectedLabel = () => { if (calendarSelectedLabel) calendarSelectedLabel.textContent = start && start.value ? formatSummaryDate(start.value) : 'Select an available date'; };
+    updateCalendarSelectedLabel();
     if (calendar && calendarToggle) {
       calendar.hidden = true;
       calendarToggle.setAttribute('aria-expanded','false');
@@ -235,6 +238,7 @@
         const button = event.target.closest('[data-calendar-date]');
         if (!button || button.disabled || !start) return;
         start.value = button.dataset.calendarDate;
+        updateCalendarSelectedLabel();
         if (calendar) calendar.hidden = true;
         if (calendarToggle) calendarToggle.setAttribute('aria-expanded','false');
         start.dispatchEvent(new Event('change',{bubbles:true}));
@@ -254,6 +258,7 @@
     calculate();
     if (start) {
       const onStartDateChange = () => {
+        updateCalendarSelectedLabel();
         if (start.value) visibleMonth = new Date(start.value + 'T12:00:00');
         visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
         clearCoupon();
