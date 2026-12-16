@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.7.3
+ * Version: 0.8.0
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.7.3';
+    const VERSION = '0.8.0';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -147,7 +147,8 @@ final class Nesta_Workspace_Booking {
         'terms_url' => '', 'holiday_auto_close' => 1, 'holiday_auto_generate' => 1,
         'paystack_enabled' => 0, 'paystack_test' => 1, 'paystack_public' => '', 'paystack_secret' => '',
         'flutterwave_enabled' => 0, 'flutterwave_test' => 1, 'flutterwave_public' => '', 'flutterwave_secret' => '',
-        'remita_enabled' => 0, 'remita_test' => 1, 'remita_merchant_id' => '', 'remita_service_type_id' => '', 'remita_api_key' => ''
+        'remita_enabled' => 0, 'remita_test' => 1, 'remita_merchant_id' => '', 'remita_service_type_id' => '', 'remita_api_key' => '',
+        'opay_enabled' => 0, 'opay_test' => 1, 'opay_merchant_id' => '', 'opay_public_key' => '', 'opay_private_key' => ''
     ]; }
 
     public function register_content_types() {
@@ -353,8 +354,8 @@ final class Nesta_Workspace_Booking {
         foreach (['font_family','card_shadow','business_open','business_close','currency','terms_url'] as $k) $out[$k] = sanitize_text_field($input[$k] ?? $out[$k]);
         $out['terms_url'] = esc_url_raw($input['terms_url'] ?? '');
         $out['card_radius'] = (string) max(0, min(64, absint($input['card_radius'] ?? 16)));
-        foreach (['holiday_auto_close','holiday_auto_generate','paystack_enabled','paystack_test','flutterwave_enabled','flutterwave_test','remita_enabled','remita_test'] as $k) $out[$k] = empty($input[$k]) ? 0 : 1;
-        foreach (['paystack_public','paystack_secret','flutterwave_public','flutterwave_secret','remita_merchant_id','remita_service_type_id','remita_api_key'] as $k) $out[$k] = sanitize_text_field($input[$k] ?? '');
+        foreach (['holiday_auto_close','holiday_auto_generate','paystack_enabled','paystack_test','flutterwave_enabled','flutterwave_test','remita_enabled','remita_test','opay_enabled','opay_test'] as $k) $out[$k] = empty($input[$k]) ? 0 : 1;
+        foreach (['paystack_public','paystack_secret','flutterwave_public','flutterwave_secret','remita_merchant_id','remita_service_type_id','remita_api_key','opay_merchant_id','opay_public_key','opay_private_key'] as $k) $out[$k] = sanitize_text_field($input[$k] ?? '');
         return $out;
     }
     private function settings() { return wp_parse_args(get_option(self::OPTION, []), $this->defaults()); }
@@ -480,6 +481,7 @@ final class Nesta_Workspace_Booking {
         $test_keys_match = strpos((string)$settings['paystack_public'], 'pk_test_') === 0 && strpos((string)$settings['paystack_secret'], 'sk_test_') === 0;
         $live_keys_match = strpos((string)$settings['paystack_public'], 'pk_live_') === 0 && strpos((string)$settings['paystack_secret'], 'sk_live_') === 0;
         $paystack_ready = !empty($settings['paystack_enabled']) && ((!empty($settings['paystack_test']) && $test_keys_match) || (empty($settings['paystack_test']) && $live_keys_match));
+        $opay_ready = !empty($settings['opay_enabled']) && !empty($settings['opay_merchant_id']) && !empty($settings['opay_public_key']) && !empty($settings['opay_private_key']);
         $closed_labels = [0=>'Sundays',1=>'Mondays',2=>'Tuesdays',3=>'Wednesdays',4=>'Thursdays',5=>'Fridays',6=>'Saturdays'];
         $plan_titles = ['hour'=>'Hourly Plan','day'=>'Daily Plan','week'=>'Weekly Plan','month'=>'Monthly Plan'];
         $plan_descriptions = ['hour'=>'Need a space for a few hours? Book time that works for you.','day'=>'Just passing through? Book a desk for the day—no strings attached.','week'=>'Here for a focused stretch? Settle in for the week. Find your flow.','month'=>'Looking to build for the long-term? Claim your space for the long haul.'];
@@ -576,7 +578,7 @@ final class Nesta_Workspace_Booking {
                     <div class="nesta-field"><label for="nesta_customer_email">Email address</label><input id="nesta_customer_email" type="email" name="customer_email" autocomplete="email" data-checkout-required></div>
                     <div class="nesta-field"><label for="nesta_customer_phone">Phone number</label><input id="nesta_customer_phone" type="tel" name="customer_phone" autocomplete="tel" data-checkout-required></div>
                     <div class="nesta-field nesta-payment-field"><label for="nesta_payment_gateway">Payment method</label>
-                      <?php if ($paystack_ready): ?><select id="nesta_payment_gateway" name="payment_gateway" data-checkout-required><option value="paystack">Paystack <?php echo !empty($settings['paystack_test']) ? '(Test mode)' : ''; ?></option></select><?php else: ?><p class="nesta-payment-unavailable">Online payment is not configured yet. Please contact Nesta to complete your reservation.</p><?php endif; ?>
+                      <?php if ($paystack_ready || $opay_ready): ?><select id="nesta_payment_gateway" name="payment_gateway" data-checkout-required><?php if ($paystack_ready): ?><option value="paystack">Paystack <?php echo !empty($settings['paystack_test']) ? '(Test mode)' : ''; ?></option><?php endif; ?><?php if ($opay_ready): ?><option value="opay">OPay <?php echo !empty($settings['opay_test']) ? '(Test mode)' : ''; ?></option><?php endif; ?></select><?php else: ?><p class="nesta-payment-unavailable">Online payment is not configured yet. Please contact Nesta to complete your reservation.</p><?php endif; ?>
                     </div>
                   </div>
                   <button class="nesta-button nesta-booking-submit nesta-pay-submit" type="submit">Make Payment</button>
@@ -622,6 +624,7 @@ final class Nesta_Workspace_Booking {
         register_rest_route('nesta-wsb/v1','/coupons/validate',['methods'=>'POST','callback'=>[$this,'rest_validate_coupon'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/payments/verify',['methods'=>'POST','callback'=>[$this,'rest_verify_payment'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/payments/webhook',['methods'=>'POST','callback'=>[$this,'rest_paystack_webhook'],'permission_callback'=>'__return_true']);
+        register_rest_route('nesta-wsb/v1','/payments/opay-webhook',['methods'=>'POST','callback'=>[$this,'rest_opay_webhook'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/receipts/(?P<reference>[A-Za-z0-9-]+)',['methods'=>'GET','callback'=>[$this,'rest_download_receipt'],'permission_callback'=>'__return_true']);
         register_rest_route('nesta-wsb/v1','/receipts/verify/(?P<reference>[A-Za-z0-9-]+)',['methods'=>'GET','callback'=>[$this,'rest_verify_receipt_public'],'permission_callback'=>'__return_true']);
     }
@@ -828,7 +831,57 @@ final class Nesta_Workspace_Booking {
                 'message'=>'Your booking is ready. Complete payment in the secure Paystack window.'
             ]);
         }
-        if ($gateway && $gateway !== 'paystack') return new WP_Error('unsupported_gateway','That payment method is not available yet.',['status'=>400]);
+        if ($gateway === 'opay') {
+            $settings = $this->settings();
+            if (empty($settings['opay_enabled']) || empty($settings['opay_merchant_id']) || empty($settings['opay_public_key']) || empty($settings['opay_private_key'])) {
+                return new WP_Error('gateway_not_configured','OPay is not fully configured. No payment has been taken.',['status'=>503]);
+            }
+            $return_url = add_query_arg(['nesta_opay_return'=>'1','reference'=>$ref],get_permalink($package));
+            $callback_url = rest_url('nesta-wsb/v1/payments/opay-webhook');
+            $plan_names = ['hour'=>'Hourly plan','day'=>'Daily plan','week'=>'Weekly plan','month'=>'Monthly plan'];
+            $opay_payload = [
+                'country'=>'NG',
+                'reference'=>$ref,
+                'amount'=>['total'=>(int)round($total*100),'currency'=>'NGN'],
+                'returnUrl'=>$return_url,
+                'callbackUrl'=>$callback_url,
+                'cancelUrl'=>add_query_arg('nesta_opay_cancelled','1',$return_url),
+                'expireAt'=>30,
+                'userInfo'=>['userEmail'=>$email,'userMobile'=>$phone,'userName'=>$name],
+                'product'=>['name'=>get_the_title($package),'description'=>($plan_names[$period] ?? ucfirst($period).' plan').' · '.$this->booking_duration_label($period,$duration)]
+            ];
+            $endpoint = !empty($settings['opay_test'])
+                ? 'https://testapi.opaycheckout.com/api/v1/international/cashier/create'
+                : 'https://liveapi.opaycheckout.com/api/v1/international/cashier/create';
+            $initialise = wp_remote_post($endpoint,[
+                'timeout'=>30,
+                'headers'=>['Authorization'=>'Bearer '.$settings['opay_public_key'],'MerchantId'=>$settings['opay_merchant_id'],'Content-Type'=>'application/json','Accept'=>'application/json'],
+                'body'=>wp_json_encode($opay_payload)
+            ]);
+            if (is_wp_error($initialise)) {
+                $wpdb->update($wpdb->prefix.'nesta_bookings',['status'=>'payment_initialization_failed','updated_at'=>current_time('mysql')],['id'=>$booking_id]);
+                return new WP_Error('payment_initialisation_failed','We could not connect to OPay. Please try again. No payment has been taken.',['status'=>502]);
+            }
+            $opay_body = json_decode(wp_remote_retrieve_body($initialise),true);
+            if (wp_remote_retrieve_response_code($initialise)>=300 || ($opay_body['code'] ?? '')!=='00000' || empty($opay_body['data']['cashierUrl'])) {
+                $wpdb->update($wpdb->prefix.'nesta_bookings',['status'=>'payment_initialization_failed','updated_at'=>current_time('mysql')],['id'=>$booking_id]);
+                return new WP_Error('payment_initialisation_failed',sanitize_text_field($opay_body['message'] ?? 'OPay could not prepare checkout. Please try again. No payment has been taken.'),['status'=>502]);
+            }
+            $payment_saved = $wpdb->insert($wpdb->prefix.'nesta_payments',[
+                'booking_id'=>$booking_id,'gateway'=>'opay','transaction_ref'=>$ref,
+                'amount'=>(int)round($total*100),'status'=>'initiated','raw_response'=>wp_json_encode($opay_body),'created_at'=>$now
+            ]);
+            if (!$payment_saved) {
+                $wpdb->update($wpdb->prefix.'nesta_bookings',['status'=>'payment_initialization_failed','updated_at'=>current_time('mysql')],['id'=>$booking_id]);
+                return new WP_Error('payment_record_failed','We could not save the OPay payment session. Please contact Nesta before trying again.',['status'=>500]);
+            }
+            return rest_ensure_response([
+                'booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),
+                'payment'=>['gateway'=>'opay','reference'=>$ref,'checkout_url'=>esc_url_raw($opay_body['data']['cashierUrl']),'amount'=>(int)round($total*100)],
+                'message'=>'Your booking is ready. Continue to the secure OPay checkout page.'
+            ]);
+        }
+        if ($gateway && !in_array($gateway,['paystack','opay'],true)) return new WP_Error('unsupported_gateway','That payment method is not available yet.',['status'=>400]);
         return rest_ensure_response(['booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),'message'=>'Your booking request has been saved, but online payment is not available yet. No payment has been taken. Please contact Nesta to complete this reservation.']);
     }
 
@@ -836,9 +889,26 @@ final class Nesta_Workspace_Booking {
         $data = $request->get_json_params();
         $reference = sanitize_text_field($data['reference'] ?? '');
         if (!$reference) return new WP_Error('missing_reference','A payment reference is required.',['status'=>400]);
-        $receipt = $this->verify_paystack_transaction($reference);
+        global $wpdb;
+        $gateway = $wpdb->get_var($wpdb->prepare("SELECT gateway FROM {$wpdb->prefix}nesta_payments WHERE transaction_ref=%s LIMIT 1",$reference));
+        if ($gateway === 'opay') {
+            $receipt = $this->verify_opay_transaction($reference);
+        } else {
+            $receipt = $this->verify_paystack_transaction($reference);
+        }
         if (is_wp_error($receipt)) return $receipt;
         return rest_ensure_response(['success'=>true,'receipt'=>$receipt]);
+    }
+
+    public function rest_opay_webhook($request) {
+        $event = $request->get_json_params();
+        $payload = is_array($event) ? ($event['payload'] ?? []) : [];
+        $reference = sanitize_text_field($payload['reference'] ?? '');
+        if (!$reference || ($event['type'] ?? '') !== 'transaction-status') return rest_ensure_response(['received'=>true]);
+        // Never trust the callback alone: independently query OPay's signed status API.
+        $result = $this->verify_opay_transaction($reference);
+        if (is_wp_error($result) && !in_array($result->get_error_code(),['payment_pending','payment_failed'],true)) return $result;
+        return rest_ensure_response(['received'=>true]);
     }
 
     public function rest_paystack_webhook($request) {
@@ -912,6 +982,71 @@ final class Nesta_Workspace_Booking {
         return $this->receipt_payload($row);
     }
 
+
+    private function verify_opay_transaction($reference) {
+        global $wpdb;
+        $payment_table = $wpdb->prefix.'nesta_payments';
+        $booking_table = $wpdb->prefix.'nesta_bookings';
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.start_time,b.end_time,b.coupon_code,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+             FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s AND p.gateway='opay' LIMIT 1",
+            $reference
+        ));
+        if (!$row) return new WP_Error('unknown_reference','We could not find an OPay booking for this payment reference.',['status'=>404]);
+        if ($row->payment_status === 'paid' && $row->booking_status === 'confirmed') return $this->receipt_payload($row);
+        $settings = $this->settings();
+        if (empty($settings['opay_merchant_id']) || empty($settings['opay_private_key'])) return new WP_Error('gateway_not_configured','OPay payment verification is not configured.',['status'=>503]);
+        $payload = ['country'=>'NG','reference'=>$reference];
+        $body_json = wp_json_encode($payload);
+        $signature = hash_hmac('sha512',$body_json,$settings['opay_private_key']);
+        $endpoint = !empty($settings['opay_test'])
+            ? 'https://testapi.opaycheckout.com/api/v1/international/cashier/status'
+            : 'https://liveapi.opaycheckout.com/api/v1/international/cashier/status';
+        $response = wp_remote_post($endpoint,[
+            'timeout'=>30,
+            'headers'=>['Authorization'=>'Bearer '.$signature,'MerchantId'=>$settings['opay_merchant_id'],'Content-Type'=>'application/json','Accept'=>'application/json'],
+            'body'=>$body_json
+        ]);
+        if (is_wp_error($response)) return new WP_Error('verification_unavailable','We could not verify your OPay payment just yet. Please try again shortly.',['status'=>503]);
+        $status_body = json_decode(wp_remote_retrieve_body($response),true);
+        $transaction = $status_body['data'] ?? [];
+        if (wp_remote_retrieve_response_code($response)>=300 || ($status_body['code'] ?? '')!=='00000' || !is_array($transaction)) {
+            return new WP_Error('verification_failed',sanitize_text_field($status_body['message'] ?? 'OPay could not verify this payment.'),['status'=>502]);
+        }
+        if (($transaction['reference'] ?? '') !== $reference) return new WP_Error('verification_failed','OPay returned a different payment reference.',['status'=>409]);
+        $status = strtoupper((string)($transaction['status'] ?? ''));
+        if ($status === 'FAIL' || $status === 'CLOSE') return new WP_Error('payment_failed','OPay reports that this payment was not completed. You can return to checkout and try again.',['status'=>409]);
+        if ($status !== 'SUCCESS') return new WP_Error('payment_pending','OPay has not confirmed this payment yet.',['status'=>409]);
+        $paid_amount = (int)($transaction['amount']['total'] ?? 0);
+        $currency = strtoupper((string)($transaction['amount']['currency'] ?? ''));
+        if ($paid_amount !== (int)$row->payment_amount || $currency !== 'NGN') {
+            return new WP_Error('payment_amount_mismatch','The verified OPay amount or currency does not match this booking. Please contact Nesta.',['status'=>409]);
+        }
+        $transaction_id = sanitize_text_field((string)($transaction['orderNo'] ?? $transaction['transactionId'] ?? ''));
+        $wpdb->update($payment_table,['status'=>'success','gateway_transaction_id'=>$transaction_id,'raw_response'=>wp_json_encode($status_body)],['id'=>(int)$row->payment_id]);
+        $updated = $wpdb->update($booking_table,['status'=>'confirmed','payment_status'=>'paid','gateway'=>'opay','updated_at'=>current_time('mysql')],['id'=>(int)$row->booking_id,'payment_status'=>'unpaid']);
+        if ($updated === 1) {
+            if (!empty($row->coupon_code)) {
+                $coupon = $this->find_coupon(strtoupper($row->coupon_code));
+                if ($coupon) update_post_meta($coupon->ID,'_nesta_coupon_used',(int)get_post_meta($coupon->ID,'_nesta_coupon_used',true)+1);
+            }
+            $fresh = $wpdb->get_row($wpdb->prepare(
+                "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.start_time,b.end_time,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+                 FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s LIMIT 1",
+                $reference
+            ));
+            $this->email_booking_receipt($fresh);
+            $row = $fresh;
+        } else {
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT p.id AS payment_id,p.amount AS payment_amount,p.status AS payment_record_status,p.gateway_transaction_id,b.id AS booking_id,b.booking_ref,b.package_id,b.customer_name,b.customer_email,b.customer_phone,b.start_date,b.end_date,b.period,b.duration,b.start_time,b.end_time,b.amount AS booking_amount,b.currency,b.status AS booking_status,b.payment_status,b.gateway,b.created_at
+                 FROM $payment_table p INNER JOIN $booking_table b ON b.id=p.booking_id WHERE p.transaction_ref=%s LIMIT 1",
+                $reference
+            ));
+        }
+        return $this->receipt_payload($row);
+    }
+
     private function receipt_payload($row) {
         return [
             'reference'=>$row->booking_ref,
@@ -929,7 +1064,7 @@ final class Nesta_Workspace_Booking {
             'end_display'=>$this->booking_schedule_date($row, 'end_date'),
             'amount'=>number_format_i18n(((int)$row->booking_amount)/100),
             'currency'=>'NGN',
-            'gateway'=>'Paystack',
+            'gateway'=>($row->gateway === 'opay' ? 'OPay' : 'Paystack'),
             'transaction_id'=>$row->gateway_transaction_id,
             'paid_at'=>current_time('mysql')
         ];
@@ -944,7 +1079,7 @@ final class Nesta_Workspace_Booking {
         $brand_header = $logo_url
             ? '<img src="'.esc_url($logo_url).'" alt="Nesta Workspace" style="display:block;max-width:190px;max-height:64px;width:auto;height:auto;object-fit:contain">'
             : '<strong style="font-size:24px;letter-spacing:-.5px;color:#fff">nesta</strong>';
-        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:26px 28px;background:#52593a;color:#fff">'.$brand_header.'<p style="margin:12px 0 0;color:#fff">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Duration</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['duration_label']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Start date</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_display']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">End date</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['end_display']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">Paystack</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">Your PDF receipt is attached to this email. You can also present its QR code at the front desk for verification.</p><p>We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
+        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:26px 28px;background:#52593a;color:#fff">'.$brand_header.'<p style="margin:12px 0 0;color:#fff">Booking payment receipt</p></div><div style="padding:28px;border:1px solid #e5e7df"><p>Hello '.esc_html($receipt['customer_name']).',</p><p>Your payment has been verified and your workspace booking is confirmed. Thank you for choosing Nesta Workspace.</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($receipt['reference']).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Space</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['package']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['plan']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Duration</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['duration_label']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Start date</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['start_display']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">End date</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['end_display']).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Payment method</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($receipt['gateway']).'</td></tr><tr><td style="padding:9px">Amount paid</td><td style="padding:9px"><strong>NGN '.esc_html($receipt['amount']).'</strong></td></tr></table><p style="margin-top:24px">Your PDF receipt is attached to this email. You can also present its QR code at the front desk for verification.</p><p>We look forward to welcoming you.</p><p>Nesta Workspace Team</p></div></div>';
         $headers = ['Content-Type: text/html; charset=UTF-8'];
         $pdf = $this->build_receipt_pdf($receipt);
         $tmp = tempnam(function_exists('get_temp_dir') ? get_temp_dir() : sys_get_temp_dir(), 'nesta-receipt-');
@@ -1044,7 +1179,7 @@ final class Nesta_Workspace_Booking {
             ['Duration',$receipt['duration_label']],
             ['Start date',$receipt['start_display']],
             ['End date',$receipt['end_display']],
-            ['Payment method','Paystack'],
+            ['Payment method',$receipt['gateway']],
             ['Transaction ID',$receipt['transaction_id'] ?: 'Verified by Paystack']
         ];
         $y = 630;
@@ -1419,10 +1554,10 @@ final class Nesta_Workspace_Booking {
         foreach($fields as $k=>$label) echo '<tr><th>'.esc_html($label).'</th><td><input type="color" name="'.self::OPTION.'['.$k.']" value="'.esc_attr($s[$k]).'"></td></tr>';
         echo '<tr><th>Font family</th><td><input class="regular-text" name="'.self::OPTION.'[font_family]" value="'.esc_attr($s['font_family']).'"><p class="description">Use <code>inherit</code> to follow your active theme and Elementor global typography.</p></td></tr><tr><th>Card radius</th><td><input type="number" min="0" max="64" name="'.self::OPTION.'[card_radius]" value="'.esc_attr($s['card_radius']).'"> px</td></tr><tr><th>Card shadow</th><td><input class="large-text" name="'.self::OPTION.'[card_shadow]" value="'.esc_attr($s['card_shadow']).'"></td></tr><tr><th>Terms and conditions URL</th><td><input type="url" class="regular-text" name="'.self::OPTION.'[terms_url]" value="'.esc_attr($s['terms_url']).'" placeholder="https://nestaworkspace.com/terms/"></td></tr></table></div>';
         echo '<div class="nesta-admin-panel"><h2>Business hours & holidays</h2><table class="form-table"><tr><th>Default opening time</th><td><input type="time" name="'.self::OPTION.'[business_open]" value="'.esc_attr($s['business_open']).'"></td></tr><tr><th>Default closing time</th><td><input type="time" name="'.self::OPTION.'[business_close]" value="'.esc_attr($s['business_close']).'"></td></tr><tr><th>Automatically generate recurring holidays</th><td><label><input type="checkbox" name="'.self::OPTION.'[holiday_auto_generate]" value="1" '.checked($s['holiday_auto_generate'],1,false).'> Generate current and next year’s recurring dates automatically</label></td></tr><tr><th>Close on generated holidays by default</th><td><label><input type="checkbox" name="'.self::OPTION.'[holiday_auto_close]" value="1" '.checked($s['holiday_auto_close'],1,false).'> Mark automatically generated dates as closed (you can reopen any date in Business Calendar)</label></td></tr></table></div>';
-        echo '<div class="nesta-admin-panel"><h2>Payment gateway credentials</h2><p class="description">Paystack checkout, server-side verification and receipt emails are supported. Start with your Paystack test keys. Keep the secret key private. Flutterwave and Remita settings are reserved for a later integration.</p><p><strong>Paystack webhook URL:</strong> <code>'.esc_html(rest_url('nesta-wsb/v1/payments/webhook')).'</code></p><table class="form-table">';
-        $gateway_fields=['paystack_enabled'=>'Enable Paystack','paystack_test'=>'Paystack test mode','paystack_public'=>'Paystack public key','paystack_secret'=>'Paystack secret key','flutterwave_enabled'=>'Enable Flutterwave','flutterwave_test'=>'Flutterwave test mode','flutterwave_public'=>'Flutterwave public key','flutterwave_secret'=>'Flutterwave secret key','remita_enabled'=>'Enable Remita','remita_test'=>'Remita test mode','remita_merchant_id'=>'Remita merchant ID','remita_service_type_id'=>'Remita service type ID','remita_api_key'=>'Remita API key'];
-        foreach($gateway_fields as $k=>$label) { $type=(strpos($k,'enabled')!==false||strpos($k,'test')!==false)?'checkbox':((strpos($k,'secret')!==false||strpos($k,'api_key')!==false)?'password':'text'); echo '<tr><th>'.esc_html($label).'</th><td><input type="'.esc_attr($type).'" name="'.self::OPTION.'['.$k.']" value="'.($type==='checkbox'?'1':esc_attr($s[$k])).'" '.($type==='checkbox' && $s[$k]?'checked':'').' '.($type==='text'?'class="regular-text"':'').'></td></tr>'; }
-        echo '</table></div>'; submit_button('Save booking settings'); echo '</form></div>';
+        echo '<div class="nesta-admin-panel"><h2>Payment gateway credentials</h2><p class="description">Paystack and OPay hosted checkout with server-side payment verification are supported. Start with test credentials and keep all private keys on the server. Flutterwave and Remita settings are reserved for a later integration.</p><p><strong>Paystack webhook URL:</strong> <code>'.esc_html(rest_url('nesta-wsb/v1/payments/webhook')).'</code></p><table class="form-table">';
+        $gateway_fields=['paystack_enabled'=>'Enable Paystack','paystack_test'=>'Paystack test mode','paystack_public'=>'Paystack public key','paystack_secret'=>'Paystack secret key','opay_enabled'=>'Enable OPay','opay_test'=>'OPay test mode','opay_merchant_id'=>'OPay merchant ID','opay_public_key'=>'OPay public key','opay_private_key'=>'OPay private key','flutterwave_enabled'=>'Enable Flutterwave','flutterwave_test'=>'Flutterwave test mode','flutterwave_public'=>'Flutterwave public key','flutterwave_secret'=>'Flutterwave secret key','remita_enabled'=>'Enable Remita','remita_test'=>'Remita test mode','remita_merchant_id'=>'Remita merchant ID','remita_service_type_id'=>'Remita service type ID','remita_api_key'=>'Remita API key'];
+        foreach($gateway_fields as $k=>$label) { $type=(strpos($k,'enabled')!==false||strpos($k,'test')!==false)?'checkbox':((strpos($k,'secret')!==false||strpos($k,'api_key')!==false||strpos($k,'private_key')!==false)?'password':'text'); echo '<tr><th>'.esc_html($label).'</th><td><input type="'.esc_attr($type).'" name="'.self::OPTION.'['.$k.']" value="'.($type==='checkbox'?'1':esc_attr($s[$k])).'" '.($type==='checkbox' && $s[$k]?'checked':'').' '.($type==='text'?'class="regular-text"':'').'></td></tr>'; }
+        echo '<tr><th>OPay webhook URL</th><td><code>'.esc_html(rest_url('nesta-wsb/v1/payments/opay-webhook')).'</code><p class="description">Add this URL to your OPay merchant dashboard webhook settings. Nesta also verifies payment status directly with OPay before confirming bookings.</p></td></tr></table></div>'; submit_button('Save booking settings'); echo '</form></div>';
     }
 }
 Nesta_Workspace_Booking::instance();
