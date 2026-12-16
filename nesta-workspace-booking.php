@@ -9,7 +9,7 @@
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.8.1';
+    const VERSION = '0.8.2';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -27,6 +27,7 @@ final class Nesta_Workspace_Booking {
         add_action('admin_menu', [$this, 'admin_menu']);
         add_action('admin_init', [$this, 'maybe_export_bookings'], 1);
         add_action('admin_init', [$this, 'register_settings']);
+        add_action('admin_post_nesta_wsb_test_notification', [$this, 'send_test_notification']);
         add_action('admin_enqueue_scripts', [$this, 'admin_assets']);
         add_action('wp_enqueue_scripts', [$this, 'register_assets']);
         add_action('elementor/frontend/after_enqueue_styles', [$this, 'register_assets']);
@@ -148,7 +149,8 @@ final class Nesta_Workspace_Booking {
         'paystack_enabled' => 0, 'paystack_test' => 1, 'paystack_public' => '', 'paystack_secret' => '',
         'flutterwave_enabled' => 0, 'flutterwave_test' => 1, 'flutterwave_public' => '', 'flutterwave_secret' => '',
         'remita_enabled' => 0, 'remita_test' => 1, 'remita_merchant_id' => '', 'remita_service_type_id' => '', 'remita_api_key' => '',
-        'opay_enabled' => 0, 'opay_test' => 1, 'opay_merchant_id' => '', 'opay_public_key' => '', 'opay_private_key' => ''
+        'opay_enabled' => 0, 'opay_test' => 1, 'opay_merchant_id' => '', 'opay_public_key' => '', 'opay_private_key' => '',
+        'notification_emails' => [], 'notify_new_booking' => 1, 'notify_payment_confirmed' => 1
     ]; }
 
     public function register_content_types() {
@@ -345,6 +347,7 @@ final class Nesta_Workspace_Booking {
         add_submenu_page('nesta-workspace-booking','Bookings','Bookings','manage_options','nesta-wsb-bookings',[$this,'admin_bookings']);
         add_submenu_page('nesta-workspace-booking','Holidays & Closures','Business Calendar', 'manage_options','nesta-wsb-holidays',[$this,'admin_holidays']);
         add_submenu_page('nesta-workspace-booking','Settings','Settings','manage_options','nesta-wsb-settings',[$this,'settings_page']);
+        add_submenu_page('nesta-workspace-booking','Booking Notifications','Notifications','manage_options','nesta-wsb-notifications',[$this,'notifications_page']);
     }
 
     public function register_settings() { register_setting('nesta_wsb_group', self::OPTION, ['sanitize_callback'=>[$this,'sanitize_settings']]); }
@@ -356,9 +359,63 @@ final class Nesta_Workspace_Booking {
         $out['card_radius'] = (string) max(0, min(64, absint($input['card_radius'] ?? 16)));
         foreach (['holiday_auto_close','holiday_auto_generate','paystack_enabled','paystack_test','flutterwave_enabled','flutterwave_test','remita_enabled','remita_test','opay_enabled','opay_test'] as $k) $out[$k] = empty($input[$k]) ? 0 : 1;
         foreach (['paystack_public','paystack_secret','flutterwave_public','flutterwave_secret','remita_merchant_id','remita_service_type_id','remita_api_key','opay_merchant_id','opay_public_key','opay_private_key'] as $k) $out[$k] = sanitize_text_field($input[$k] ?? '');
+        $raw_recipients = isset($input['notification_emails']) ? (array)$input['notification_emails'] : [];
+        if (isset($input['notification_emails']) && !is_array($input['notification_emails'])) $raw_recipients = preg_split('/[\\r\\n,;]+/', (string)$input['notification_emails']);
+        $recipients = [];
+        foreach ($raw_recipients as $address) { $address = sanitize_email(trim((string)$address)); if ($address && is_email($address)) $recipients[] = strtolower($address); }
+        $out['notification_emails'] = array_values(array_unique($recipients));
+        foreach (['notify_new_booking','notify_payment_confirmed'] as $key) $out[$key] = empty($input[$key]) ? 0 : 1;
         return $out;
     }
     private function settings() { return wp_parse_args(get_option(self::OPTION, []), $this->defaults()); }
+
+    private function email_team_booking_notification($booking_id, $event = 'new_booking') {
+        $settings = $this->settings();
+        $event_key = $event === 'payment_confirmed' ? 'notify_payment_confirmed' : 'notify_new_booking';
+        if (empty($settings[$event_key])) return;
+        $recipients = isset($settings['notification_emails']) && is_array($settings['notification_emails']) ? $settings['notification_emails'] : [];
+        $recipients = array_values(array_unique(array_filter(array_map('sanitize_email', $recipients), 'is_email')));
+        if (!$recipients) return;
+        global $wpdb;
+        $booking = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}nesta_bookings WHERE id=%d LIMIT 1", absint($booking_id)));
+        if (!$booking) return;
+        $space = get_the_title((int)$booking->package_id);
+        $event_title = $event === 'payment_confirmed' ? 'Payment confirmed — booking secured' : 'New workspace booking received';
+        $subject = '[Nesta Workspace] '.$event_title.' — '.$booking->booking_ref;
+        $amount = '₦'.number_format(((int)$booking->amount)/100, 2);
+        $date = esc_html($booking->start_date === $booking->end_date ? $booking->start_date : $booking->start_date.' to '.$booking->end_date);
+        $time = ($booking->start_time && $booking->end_time) ? '<tr><td style="padding:9px;border-bottom:1px solid #eee">Time</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($booking->start_time.' – '.$booking->end_time).'</td></tr>' : '';
+        $status = esc_html(ucwords(str_replace('_',' ',$booking->status)).' / '.ucwords($booking->payment_status));
+        $intro = $event === 'payment_confirmed' ? 'Payment has been verified and this booking is confirmed.' : 'A customer has submitted a workspace booking and a payment session has been created.';
+        $html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#25271f;background:#fff"><div style="padding:24px 28px;background:#52593a;color:#fff"><strong style="font-size:24px;color:#fff">nesta</strong><p style="margin:10px 0 0;color:#fff">'.esc_html($event_title).'</p></div><div style="padding:26px 28px;border:1px solid #e5e7df"><p>'.esc_html($intro).'</p><h2 style="color:#52593a">Booking details</h2><table style="width:100%;border-collapse:collapse"><tr><td style="padding:9px;border-bottom:1px solid #eee">Reference</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($booking->booking_ref).'</strong></td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Customer</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($booking->customer_name).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Email</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($booking->customer_email).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Phone</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($booking->customer_phone).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Workspace</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html($space ?: 'Workspace').'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Plan</td><td style="padding:9px;border-bottom:1px solid #eee">'.esc_html(ucfirst($booking->period)).' · '.esc_html($this->booking_duration_label($booking->period,$booking->duration)).'</td></tr><tr><td style="padding:9px;border-bottom:1px solid #eee">Booking date</td><td style="padding:9px;border-bottom:1px solid #eee">'.$date.'</td></tr>'.$time.'<tr><td style="padding:9px;border-bottom:1px solid #eee">Amount</td><td style="padding:9px;border-bottom:1px solid #eee"><strong>'.esc_html($amount).'</strong></td></tr><tr><td style="padding:9px">Status</td><td style="padding:9px">'.$status.'</td></tr></table><p style="margin-top:24px">Sign in to the WordPress dashboard and open Nesta Bookings → Bookings to manage this reservation.</p><p>Nesta Workspace Booking System</p></div></div>';
+        $headers = ['Content-Type: text/html; charset=UTF-8'];
+        foreach ($recipients as $recipient) wp_mail($recipient, $subject, $html, $headers);
+    }
+
+    public function send_test_notification() {
+        if (!current_user_can('manage_options')) wp_die('You are not allowed to do this.');
+        check_admin_referer('nesta_wsb_test_notification');
+        $settings = $this->settings();
+        $recipients = isset($settings['notification_emails']) && is_array($settings['notification_emails']) ? $settings['notification_emails'] : [];
+        $sent = 0;
+        foreach ($recipients as $recipient) if (is_email($recipient) && wp_mail($recipient, '[Nesta Workspace] Test notification', '<p>This is a test email from the Nesta Workspace Booking plugin. Email notifications are connected.</p>', ['Content-Type: text/html; charset=UTF-8'])) $sent++;
+        $url = add_query_arg(['page'=>'nesta-wsb-notifications','nesta_test_sent'=>$sent], admin_url('admin.php'));
+        wp_safe_redirect($url); exit;
+    }
+
+    public function notifications_page() {
+        if (!current_user_can('manage_options')) return;
+        $s = $this->settings();
+        $emails = isset($s['notification_emails']) && is_array($s['notification_emails']) ? implode("\\n", $s['notification_emails']) : '';
+        echo '<div class="wrap nesta-admin-wrap"><h1>Booking Notifications</h1><p>Choose which team members receive booking emails. Notifications are sent separately from customer receipts.</p>';
+        if (isset($_GET['settings-updated'])) echo '<div class="notice notice-success is-dismissible"><p>Notification settings saved.</p></div>';
+        if (isset($_GET['nesta_test_sent'])) echo '<div class="notice notice-info is-dismissible"><p>Test email accepted by WordPress for '.absint($_GET['nesta_test_sent']).' recipient(s). Check their inboxes and spam folders.</p></div>';
+        echo '<form method="post" action="options.php">'; settings_fields('nesta_wsb_group');
+        echo '<div class="nesta-admin-panel"><h2>Email recipients</h2><p>Add one email address per line. Every active address will receive the selected booking notifications.</p><table class="form-table"><tr><th><label for="nesta-notification-emails">Recipient email addresses</label></th><td><textarea id="nesta-notification-emails" class="large-text" rows="6" name="'.self::OPTION.'[notification_emails]" placeholder="operations@nestaworkspace.com&#10;accounts@nestaworkspace.com">'.esc_textarea($emails).'</textarea><p class="description">You can add multiple recipients. Invalid addresses are ignored when settings are saved.</p></td></tr></table></div>';
+        echo '<div class="nesta-admin-panel"><h2>Notification events</h2><table class="form-table"><tr><th>New booking submitted</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_new_booking]" value="1" '.checked(!empty($s['notify_new_booking']),true,false).'> Email the team when a booking and payment session are successfully created.</label></td></tr><tr><th>Payment confirmed</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_payment_confirmed]" value="1" '.checked(!empty($s['notify_payment_confirmed']),true,false).'> Email the team after the payment gateway verifies payment.</label></td></tr></table></div>';
+        submit_button('Save notification settings'); echo '</form>';
+        echo '<div class="nesta-admin-panel"><h2>Test email delivery</h2><p>Send a test message to all the email addresses listed above. WordPress must have working email delivery configured.</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">'; wp_nonce_field('nesta_wsb_test_notification'); echo '<input type="hidden" name="action" value="nesta_wsb_test_notification"><button class="button button-secondary" type="submit" '.(empty($s['notification_emails'])?'disabled':'').'>Send test email</button></form></div></div>';
+    }
 
     public function admin_assets($hook) {
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
@@ -825,6 +882,7 @@ final class Nesta_Workspace_Booking {
                 $wpdb->update($wpdb->prefix.'nesta_bookings',['status'=>'payment_initialization_failed','updated_at'=>current_time('mysql')],['id'=>$booking_id]);
                 return new WP_Error('payment_record_failed','We could not save the payment session. Please contact Nesta before trying again.',['status'=>500]);
             }
+            $this->email_team_booking_notification($booking_id, 'new_booking');
             return rest_ensure_response([
                 'booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),
                 'payment'=>['gateway'=>'paystack','reference'=>$ref,'access_code'=>sanitize_text_field($initialise_body['data']['access_code']),'amount'=>(int)round($total*100)],
@@ -875,6 +933,7 @@ final class Nesta_Workspace_Booking {
                 $wpdb->update($wpdb->prefix.'nesta_bookings',['status'=>'payment_initialization_failed','updated_at'=>current_time('mysql')],['id'=>$booking_id]);
                 return new WP_Error('payment_record_failed','We could not save the OPay payment session. Please contact Nesta before trying again.',['status'=>500]);
             }
+            $this->email_team_booking_notification($booking_id, 'new_booking');
             return rest_ensure_response([
                 'booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),
                 'payment'=>['gateway'=>'opay','reference'=>$ref,'checkout_url'=>esc_url_raw($opay_body['data']['cashierUrl']),'amount'=>(int)round($total*100)],
@@ -882,6 +941,7 @@ final class Nesta_Workspace_Booking {
             ]);
         }
         if ($gateway && !in_array($gateway,['paystack','opay'],true)) return new WP_Error('unsupported_gateway','That payment method is not available yet.',['status'=>400]);
+        $this->email_team_booking_notification($booking_id, 'new_booking');
         return rest_ensure_response(['booking_ref'=>$ref,'subtotal'=>round($subtotal,2),'discount'=>round($discount,2),'total'=>round($total,2),'message'=>'Your booking request has been saved, but online payment is not available yet. No payment has been taken. Please contact Nesta to complete this reservation.']);
     }
 
@@ -971,6 +1031,7 @@ final class Nesta_Workspace_Booking {
                 $reference
             ));
             $this->email_booking_receipt($fresh);
+            $this->email_team_booking_notification((int)$fresh->booking_id, 'payment_confirmed');
             $row = $fresh;
         } else {
             $row = $wpdb->get_row($wpdb->prepare(
@@ -1036,6 +1097,7 @@ final class Nesta_Workspace_Booking {
                 $reference
             ));
             $this->email_booking_receipt($fresh);
+            $this->email_team_booking_notification((int)$fresh->booking_id, 'payment_confirmed');
             $row = $fresh;
         } else {
             $row = $wpdb->get_row($wpdb->prepare(
