@@ -101,7 +101,7 @@
       if (durationField) durationField.hidden = false;
       if (startTime) { startTime.required = isHour; startTime.min = businessOpen; startTime.max = businessClose; }
       if (endTime) { endTime.required = isHour; endTime.readOnly = isHour; endTime.min = businessOpen; endTime.max = businessClose; }
-      if (durationInput) { durationInput.required = !!period; durationInput.disabled = !period; durationInput.min = '1'; durationInput.max = '12'; durationInput.step = '1'; durationInput.placeholder = period ? '1' : 'Select a plan first'; }
+      if (durationInput) { durationInput.required = !!period; durationInput.disabled = false; durationInput.min = '1'; durationInput.max = '12'; durationInput.step = '1'; durationInput.placeholder = 'e.g. 1'; }
       const selectedDuration = bookingUnits(period, durationInput ? durationInput.value : 1);
       const durationUnit = isHour ? 'hour' : (period === 'week' ? 'week' : (period === 'month' ? 'month' : 'day'));
       if (durationLabel) durationLabel.textContent = period ? (durationUnit + (selectedDuration === 1 ? '' : 's')) : 'Select a plan';
