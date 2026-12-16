@@ -409,7 +409,7 @@ final class Nesta_Workspace_Booking {
     public function notifications_page() {
         if (!current_user_can('manage_options')) return;
         $s = $this->settings();
-        $emails = isset($s['notification_emails']) && is_array($s['notification_emails']) ? implode("\\n", $s['notification_emails']) : '';
+        $emails = isset($s['notification_emails']) && is_array($s['notification_emails']) ? implode("\n", $s['notification_emails']) : '';
         echo '<div class="wrap nesta-admin-wrap"><h1>Booking Notifications</h1><p>Choose which team members receive booking emails. Notifications are sent separately from customer receipts.</p>';
         if (isset($_GET['settings-updated'])) echo '<div class="notice notice-success is-dismissible"><p>Notification settings saved.</p></div>';
         if (isset($_GET['nesta_test_sent'])) echo '<div class="notice notice-info is-dismissible"><p>Test email accepted by WordPress for '.absint($_GET['nesta_test_sent']).' recipient(s). Check their inboxes and spam folders.</p></div>';
