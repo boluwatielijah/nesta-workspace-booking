@@ -478,7 +478,9 @@
         return true;
       }
       if (result.code === 'payment_pending') return false;
-      throw new Error(result.message || 'Payment verification could not be completed.');
+      const verificationError = new Error(result.message || 'Payment verification could not be completed.');
+      verificationError.code = result.code || '';
+      throw verificationError;
     };
 
     const pollPayment = async (reference, attempt) => {
