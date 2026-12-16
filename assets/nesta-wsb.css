@@ -972,3 +972,12 @@ body.nesta-receipt-open{overflow:hidden}
 .elementor .elementor-widget-shortcode .nesta-package-description{display:block!important;width:100%!important;line-height:1.65!important}
 .elementor-widget-nesta_workspace_packages .nesta-package-content>.nesta-button,
 .elementor .elementor-widget-shortcode .nesta-package-content>.nesta-button{display:flex!important;width:100%!important;justify-content:center!important;margin-top:auto!important}
+
+
+/* 0.7.2 — duration input matches the other booking form controls */
+.nesta-detail-booking-form .nesta-duration-field .nesta-duration-control{display:block;width:100%;min-width:0}
+.nesta-detail-booking-form .nesta-duration-field .nesta-duration-control input{display:block;box-sizing:border-box;width:100%!important;max-width:100%;height:46px;min-height:46px!important;margin:0;padding:10px 96px 10px 12px!important;border:1px solid #d9dccf!important;border-radius:9px!important;background:#fff!important;color:var(--nesta-text,#25271f)!important;font-family:inherit!important;font-size:inherit!important;line-height:normal!important;box-shadow:none!important}
+.nesta-detail-booking-form .nesta-duration-field .nesta-duration-control input:focus{border-color:var(--nesta-primary,#52593a)!important;outline:0!important;box-shadow:0 0 0 3px rgba(82,89,58,.10)!important}
+.nesta-detail-booking-form .nesta-duration-field .nesta-duration-control input:disabled{background:#f6f7f3!important;color:#8a8f83!important}
+.nesta-detail-booking-form .nesta-duration-field .nesta-duration-unit{right:10px;min-height:24px;padding:3px 8px;font-size:12px}
+.nesta-detail-booking-form .nesta-duration-field .nesta-duration-help{margin:0;color:#74796d;font-size:.78rem;line-height:1.5}
