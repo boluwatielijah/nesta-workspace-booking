@@ -608,6 +608,9 @@
           onError: error => reopenCheckoutForRetry(error && error.message ? error.message : 'Paystack could not open checkout. Please try again.')
         });
       } catch (error) {
+        // Hide the processing panel whenever booking/payment initialization fails.
+        // Otherwise the spinner remains visible below the customer fields.
+        hidePaymentProcessing();
         if (checkoutModal) checkoutModal.classList.remove('is-processing');
         if (message) message.textContent = error.message;
         submit.disabled = false;
