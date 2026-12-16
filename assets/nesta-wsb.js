@@ -89,6 +89,7 @@
     let appliedCoupon = '';
     let pendingPaymentReference = '';
     let pendingAccessCode = '';
+    let pendingPaymentGateway = '';
     let paymentPolling = false;
 
     const summary = (selector, value) => { const node = form.querySelector(selector); if (node) node.textContent = value; };
@@ -305,7 +306,7 @@
       if (checkoutModal) checkoutModal.classList.remove('is-receipt');
       setCheckoutOpen(true);
       const feedbackText = text || 'Your booking is still awaiting payment. You can try again or check the payment status.';
-      const pendingFeedback = /still being confirmed|check the same transaction|awaiting confirmation/i.test(feedbackText);
+      const pendingFeedback = /still being confirmed|check the same transaction|awaiting confirmation|still processing|not confirmed yet/i.test(feedbackText);
       form.querySelectorAll('.nesta-booking-message').forEach(node => {
         node.textContent = feedbackText;
         node.classList.remove('is-error','is-pending','is-success');
@@ -481,7 +482,7 @@
     };
 
     const pollPayment = async (reference, attempt) => {
-      if (attempt === 0) { if (paymentPolling) return; paymentPolling = true; showPaymentProcessing('Your payment was received. We are confirming it securely with Paystack. Please do not close this window or make another payment.'); }
+      if (attempt === 0) { if (paymentPolling) return; paymentPolling = true; showPaymentProcessing('Your payment was received. We are confirming it securely with the payment provider. Please do not close this window or make another payment.'); }
       if (attempt >= 24) {
         paymentPolling = false;
         reopenCheckoutForRetry('Payment is still being confirmed. You can check the same transaction again. Please do not create another booking if your bank has already debited you.');
@@ -492,10 +493,11 @@
         if (complete) { paymentPolling = false; return; }
       } catch (error) {
         paymentPolling = false;
+        if (error.code === 'payment_failed') { pendingPaymentReference = ''; pendingPaymentGateway = ''; pendingAccessCode = ''; }
         reopenCheckoutForRetry(error.message);
         return;
       }
-      if (attempt === 2 || attempt === 6) showPaymentProcessing('Payment confirmation is still pending for Paystack to confirm the transaction. Your payment is not being charged again.');
+      if (attempt === 2 || attempt === 6) showPaymentProcessing('Payment confirmation is still pending with the payment provider. Your payment is not being charged again.');
       window.setTimeout(() => pollPayment(reference, attempt + 1), 1500);
     };
 
@@ -508,7 +510,7 @@
         try {
           const complete = await verifyPayment(pendingPaymentReference);
           if (complete) return;
-          if (window.PaystackPop && pendingAccessCode) {
+          if (pendingPaymentGateway === 'paystack' && window.PaystackPop && pendingAccessCode) {
             hidePaymentProcessing();
             const popup = new PaystackPop();
             popup.resumeTransaction(pendingAccessCode, {
@@ -577,7 +579,7 @@
         });
         const result = await readJsonResponse(response, 'Booking submission');
         if (!response.ok) throw new Error(result.message || 'Unable to create booking.');
-        if (!result.payment || !result.payment.access_code) {
+        if (!result.payment) {
           hidePaymentProcessing();
           if (message) message.textContent = result.message + ' Reference: ' + result.booking_ref + '. Amount due: ₦' + money(result.total) + '.';
           submit.disabled = false;
@@ -585,6 +587,13 @@
           return;
         }
         pendingPaymentReference = result.payment.reference;
+        pendingPaymentGateway = result.payment.gateway || 'paystack';
+        if (pendingPaymentGateway === 'opay') {
+          if (!result.payment.checkout_url) throw new Error('OPay did not return a secure checkout link. Please contact Nesta before trying again.');
+          hidePaymentProcessing();
+          window.location.assign(result.payment.checkout_url);
+          return;
+        }
         pendingAccessCode = result.payment.access_code;
         if (!window.PaystackPop) throw new Error('Secure checkout could not load. Your booking reference is saved; please refresh the page and use Check payment status.');
         hidePaymentProcessing();
@@ -603,6 +612,14 @@
         submit.textContent = pendingPaymentReference ? 'Check payment status' : 'Make Payment';
       }
     });
+    const returnParams = new URLSearchParams(window.location.search);
+    const opayReturnReference = returnParams.get('reference');
+    if (returnParams.get('nesta_opay_return') === '1' && opayReturnReference) {
+      pendingPaymentReference = opayReturnReference;
+      pendingPaymentGateway = 'opay';
+      showPaymentProcessing('Welcome back. Nesta is verifying your OPay payment securely. Please wait.');
+      pollPayment(opayReturnReference, 0);
+    }
     calculate();
   }
 
