@@ -69,6 +69,9 @@ document.addEventListener('DOMContentLoaded',function(){
     var category=tab.getAttribute('data-category');
     tabs.forEach(function(item){item.classList.toggle('is-active',item===tab);item.setAttribute('aria-pressed',item===tab?'true':'false');});
     panels.forEach(function(panel){var active=panel.getAttribute('data-category-panel')===category;panel.hidden=!active;panel.classList.toggle('is-active',active);});
+    var activePanel=document.querySelector('.nesta-space-category-panel.is-active');
+    var target=activePanel&&activePanel.querySelector('.nesta-space-category-heading');
+    if(target){var top=target.getBoundingClientRect().top+window.pageYOffset-112;window.scrollTo({top:Math.max(0,top),behavior:'smooth'});}
   });});
 });
 </script>
