@@ -415,7 +415,7 @@ final class Nesta_Workspace_Booking {
         if (isset($_GET['nesta_test_sent'])) echo '<div class="notice notice-info is-dismissible"><p>Test email accepted by WordPress for '.absint($_GET['nesta_test_sent']).' recipient(s). Check their inboxes and spam folders.</p></div>';
         echo '<form method="post" action="options.php">'; settings_fields('nesta_wsb_group');
         echo '<div class="nesta-admin-panel"><h2>Email recipients</h2><p>Add one email address per line. Every active address will receive the selected booking notifications.</p><table class="form-table"><tr><th><label for="nesta-notification-emails">Recipient email addresses</label></th><td><textarea id="nesta-notification-emails" class="large-text" rows="6" name="'.self::OPTION.'[notification_emails]" placeholder="operations@nestaworkspace.com&#10;accounts@nestaworkspace.com">'.esc_textarea($emails).'</textarea><p class="description">You can add multiple recipients. Invalid addresses are ignored when settings are saved.</p></td></tr></table></div>';
-        echo '<div class="nesta-admin-panel"><h2>Notification events</h2><table class="form-table"><tr><th>New booking submitted</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_new_booking]" value="1" '.checked(!empty($s['notify_new_booking']),true,false).'> Email the team when a booking and payment session are successfully created.</label></td></tr><tr><th>Payment confirmed</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_payment_confirmed]" value="1" '.checked(!empty($s['notify_payment_confirmed']),true,false).'> Email the team after the payment gateway verifies payment.</label></td></tr><tr><th>Payment failed</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_payment_failed]" value="1" '.checked(!empty($s['notify_payment_failed']),true,false).'> Notify the team when OPay reports a failed or closed payment.</label></td></tr><tr><th>Booking expired</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_booking_expired]" value="1" '.checked(!empty($s['notify_booking_expired']),true,false).'> Notify the team when an unpaid booking expires.</label></td></tr></table></div>';
+        echo '<div class="nesta-admin-panel"><h2>Notification events</h2><table class="form-table"><tr><th>New booking submitted</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_new_booking]" value="1" '.checked(!empty($s['notify_new_booking']),true,false).'> Email the team when a booking and payment session are successfully created.</label></td></tr><tr><th>Payment confirmed</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_payment_confirmed]" value="1" '.checked(!empty($s['notify_payment_confirmed']),true,false).'> Email the team after the payment gateway verifies payment.</label></td></tr><tr><th>Payment failed</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_payment_failed]" value="1" '.checked(!empty($s['notify_payment_failed']),true,false).'> Notify the team when Paystack or OPay reports a failed or abandoned payment.</label></td></tr><tr><th>Booking expired</th><td><label><input type="checkbox" name="'.self::OPTION.'[notify_booking_expired]" value="1" '.checked(!empty($s['notify_booking_expired']),true,false).'> Notify the team when an unpaid booking expires.</label></td></tr></table></div>';
         submit_button('Save notification settings'); echo '</form>';
         echo '<div class="nesta-admin-panel"><h2>Test email delivery</h2><p>Send a test message to all the email addresses listed above. WordPress must have working email delivery configured.</p><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">'; wp_nonce_field('nesta_wsb_test_notification'); echo '<input type="hidden" name="action" value="nesta_wsb_test_notification"><button class="button button-secondary" type="submit" '.(empty($s['notification_emails'])?'disabled':'').'>Send test email</button></form></div></div>';
     }
@@ -981,11 +981,12 @@ final class Nesta_Workspace_Booking {
         $expected = hash_hmac('sha512',$request->get_body(),$settings['paystack_secret']);
         if (!$signature || !hash_equals($expected,$signature)) return new WP_Error('invalid_signature','Invalid Paystack signature.',['status'=>401]);
         $event = json_decode($request->get_body(),true);
-        if (!is_array($event) || ($event['event'] ?? '') !== 'charge.success') return rest_ensure_response(['received'=>true]);
+        $event_type = is_array($event) ? (string)($event['event'] ?? '') : '';
+        if (!in_array($event_type,['charge.success','charge.failed'],true)) return rest_ensure_response(['received'=>true]);
         $reference = sanitize_text_field($event['data']['reference'] ?? '');
         if ($reference) {
             $result = $this->verify_paystack_transaction($reference);
-            if (is_wp_error($result) && $result->get_error_code() !== 'payment_pending') return $result;
+            if (is_wp_error($result) && !in_array($result->get_error_code(),['payment_pending','payment_failed'],true)) return $result;
         }
         return rest_ensure_response(['received'=>true]);
     }
@@ -1011,7 +1012,15 @@ final class Nesta_Workspace_Booking {
         $body = json_decode(wp_remote_retrieve_body($response),true);
         $transaction = $body['data'] ?? [];
         if (wp_remote_retrieve_response_code($response)>=300 || empty($body['status']) || empty($transaction)) return new WP_Error('verification_failed','Paystack could not verify this transaction.',['status'=>502]);
-        if (($transaction['reference'] ?? '') !== $reference || ($transaction['status'] ?? '') !== 'success') return new WP_Error('payment_pending','Payment has not been confirmed by Paystack yet.',['status'=>409]);
+        if (($transaction['reference'] ?? '') !== $reference) return new WP_Error('verification_failed','Paystack returned a different payment reference.',['status'=>409]);
+        $transaction_status = strtolower((string)($transaction['status'] ?? ''));
+        if (in_array($transaction_status,['failed','abandoned'],true)) {
+            $wpdb->update($payment_table,['status'=>'failed','raw_response'=>wp_json_encode($body)],['id'=>(int)$row->payment_id]);
+            $failed = $wpdb->update($booking_table,['status'=>'payment_failed','updated_at'=>current_time('mysql')],['id'=>(int)$row->booking_id,'status'=>'pending_payment','payment_status'=>'unpaid']);
+            if ($failed === 1) $this->email_team_booking_notification((int)$row->booking_id, 'payment_failed');
+            return new WP_Error('payment_failed','Paystack reports that this payment was not completed. You can return to checkout and try again.',['status'=>409]);
+        }
+        if ($transaction_status !== 'success') return new WP_Error('payment_pending','Payment has not been confirmed by Paystack yet.',['status'=>409]);
         if ((int)($transaction['amount'] ?? 0) !== (int)$row->payment_amount || strtoupper((string)($transaction['currency'] ?? '')) !== 'NGN') {
             return new WP_Error('payment_amount_mismatch','The verified payment amount or currency does not match this booking. Please contact Nesta.',['status'=>409]);
         }
@@ -1080,7 +1089,8 @@ final class Nesta_Workspace_Booking {
         if (($transaction['reference'] ?? '') !== $reference) return new WP_Error('verification_failed','OPay returned a different payment reference.',['status'=>409]);
         $status = strtoupper((string)($transaction['status'] ?? ''));
         if ($status === 'FAIL' || $status === 'CLOSE') {
-            $failed = $wpdb->update($booking_table,['status'=>'payment_failed','updated_at'=>current_time('mysql')],['id'=>(int)$row->booking_id,'status'=>'pending_payment']);
+            $wpdb->update($payment_table,['status'=>'failed','raw_response'=>wp_json_encode($status_body)],['id'=>(int)$row->payment_id]);
+            $failed = $wpdb->update($booking_table,['status'=>'payment_failed','updated_at'=>current_time('mysql')],['id'=>(int)$row->booking_id,'status'=>'pending_payment','payment_status'=>'unpaid']);
             if ($failed === 1) $this->email_team_booking_notification((int)$row->booking_id, 'payment_failed');
             return new WP_Error('payment_failed','OPay reports that this payment was not completed. You can return to checkout and try again.',['status'=>409]);
         }
