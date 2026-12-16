@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Nesta Workspace Booking
  * Description: Workspace packages, dedicated package pages, reservations, holiday calendar and Elementor presentation tools for Nesta Workspace.
- * Version: 0.7.1
+ * Version: 0.7.2
  * Author: Nesta Workspace
  * Text Domain: nesta-workspace-booking
  */
 if (!defined('ABSPATH')) exit;
 
 final class Nesta_Workspace_Booking {
-    const VERSION = '0.7.1';
+    const VERSION = '0.7.2';
     const OPTION = 'nesta_wsb_settings';
     private static $instance = null;
 
@@ -558,7 +558,7 @@ final class Nesta_Workspace_Booking {
                   </div>
                   <input id="nesta_start_date" class="nesta-visually-hidden-date" type="date" name="start_date" min="<?php echo esc_attr(wp_date('Y-m-d')); ?>" aria-required="true" tabindex="-1" aria-hidden="true">
                   <small class="nesta-availability-message" aria-live="polite">Choose an available date.</small></div>
-                  <div class="nesta-field nesta-duration-field"><label for="nesta_duration">How long do you need the space?</label><div class="nesta-duration-control"><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" placeholder="Enter duration" aria-describedby="nesta-duration-help" required disabled><span class="nesta-duration-unit">Choose a plan</span></div><small id="nesta-duration-help" class="nesta-duration-help">Select a plan first. Then enter the number of hours, days, weeks or months you need.</small></div>
+                  <div class="nesta-field nesta-duration-field"><label for="nesta_duration">How long do you need the space?</label><div class="nesta-duration-control"><input id="nesta_duration" type="number" name="duration" min="1" max="12" value="1" step="1" placeholder="e.g. 1" aria-describedby="nesta-duration-help" required><span class="nesta-duration-unit">Choose a plan</span></div><small id="nesta-duration-help" class="nesta-duration-help">Select a plan first. Then enter the number of hours, days, weeks or months you need.</small></div>
                   <div class="nesta-field nesta-hour-fields" hidden><div class="nesta-hour-time-field"><label for="nesta_start_time">Start time</label><div class="nesta-icon-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><input id="nesta_start_time" type="time" name="start_time" aria-label="Booking start time"></div></div><div class="nesta-hour-time-field"><label for="nesta_end_time">End time</label><div class="nesta-icon-input"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><input id="nesta_end_time" type="time" name="end_time" readonly aria-readonly="true" aria-label="Calculated booking end time"></div></div><small class="nesta-hour-help">End time is calculated automatically from your start time and duration.</small></div>
                   <div class="nesta-field"><label for="nesta_end_date">End date</label><input id="nesta_end_date" type="date" name="end_date" readonly required></div>
                   <div class="nesta-coupon"><label for="nesta_coupon_code">Got a coupon?</label><div class="nesta-coupon-row"><input id="nesta_coupon_code" type="text" name="coupon_code" placeholder="Enter coupon code"><button type="button" class="nesta-coupon-apply">Apply</button></div><small class="nesta-coupon-message" aria-live="polite"></small></div>
