@@ -941,3 +941,34 @@ body.nesta-receipt-open{overflow:hidden}
 .nesta-duration-unit{position:absolute;right:13px;top:50%;transform:translateY(-50%);color:#73796b;font-size:13px;font-weight:650;pointer-events:none;white-space:nowrap}
 .nesta-duration-field input:disabled{background:#f6f7f3;color:#8a8f83;cursor:not-allowed}
 @media(max-width:767px){.nesta-calendar-toggle{min-height:48px}}
+
+
+/* 0.7.1 — clearer duration control, theme-proof date selector and Elementor editor preview */
+.nesta-duration-control{position:relative;display:flex;align-items:center;width:100%;min-width:0}
+.nesta-duration-control input{display:block;width:100%;min-width:0;min-height:52px!important;padding:12px 112px 12px 14px!important;border:1px solid #d9dccf!important;border-radius:10px!important;background:#fff!important;color:var(--nesta-text,#25271f)!important;font:inherit!important;font-size:1rem!important;box-shadow:none!important}
+.nesta-duration-control input:focus{border-color:var(--nesta-primary,#52593a)!important;outline:0!important;box-shadow:0 0 0 3px rgba(82,89,58,.12)!important}
+.nesta-duration-control input:disabled{background:#f4f5f1!important;color:#858a7d!important;cursor:not-allowed}
+.nesta-duration-unit{position:absolute;right:13px;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;min-height:28px;padding:4px 9px;border-radius:7px;background:#f1f3ed;color:#52593a;font-size:.78rem;font-weight:700;pointer-events:none;white-space:nowrap}
+.nesta-duration-help{display:block;color:#74796d;font-size:.78rem;line-height:1.5}
+.nesta-booking-form .nesta-calendar-toggle,
+.nesta-booking-form .nesta-calendar-toggle:visited{background:#fff!important;color:#25271f!important;border:1px solid #d9dccf!important;box-shadow:none!important;text-decoration:none!important}
+.nesta-booking-form .nesta-calendar-toggle:hover{background:#fff5f1!important;color:#25271f!important;border-color:#eb6d57!important;box-shadow:0 0 0 3px rgba(235,109,87,.10)!important;transform:none!important}
+.nesta-booking-form .nesta-calendar-toggle:focus-visible{background:#fff!important;border-color:#52593a!important;box-shadow:0 0 0 3px rgba(82,89,58,.14)!important;outline:0!important}
+.nesta-booking-form .nesta-calendar-toggle-label svg{stroke:#52593a!important}
+.nesta-booking-form .nesta-calendar-toggle .nesta-calendar-toggle-chevron{color:#52593a!important}
+.elementor-widget-nesta_workspace_packages .nesta-packages,
+.elementor .elementor-widget-shortcode .nesta-packages{display:grid!important;width:100%!important;grid-auto-flow:row!important;align-items:stretch!important;gap:24px!important}
+.elementor-widget-nesta_workspace_packages .nesta-package-card,
+.elementor .elementor-widget-shortcode .nesta-package-card{display:flex!important;flex-direction:column!important;min-width:0!important;height:100%!important;overflow:hidden!important;background:#fff!important;border:1px solid rgba(82,89,58,.14)!important;border-radius:16px!important;box-shadow:0 8px 28px rgba(25,30,15,.09)!important}
+.elementor-widget-nesta_workspace_packages .nesta-package-image,
+.elementor .elementor-widget-shortcode .nesta-package-image{display:block!important;width:100%!important;aspect-ratio:16/9!important;height:auto!important;overflow:hidden!important}
+.elementor-widget-nesta_workspace_packages .nesta-package-image img,
+.elementor .elementor-widget-shortcode .nesta-package-image img{display:block!important;width:100%!important;height:100%!important;min-height:0!important;object-fit:cover!important}
+.elementor-widget-nesta_workspace_packages .nesta-package-content,
+.elementor .elementor-widget-shortcode .nesta-package-content{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;align-items:flex-start!important;gap:0!important;padding:24px!important}
+.elementor-widget-nesta_workspace_packages .nesta-package-card h3,
+.elementor .elementor-widget-shortcode .nesta-package-card h3{display:block!important;width:100%!important;margin:0 0 10px!important;font-size:1.3rem!important;line-height:1.25!important}
+.elementor-widget-nesta_workspace_packages .nesta-package-description,
+.elementor .elementor-widget-shortcode .nesta-package-description{display:block!important;width:100%!important;line-height:1.65!important}
+.elementor-widget-nesta_workspace_packages .nesta-package-content>.nesta-button,
+.elementor .elementor-widget-shortcode .nesta-package-content>.nesta-button{display:flex!important;width:100%!important;justify-content:center!important;margin-top:auto!important}
